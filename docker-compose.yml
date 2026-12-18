@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: projectsphere-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-projectsphere}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # backend:
+  #   build: ./backend
+  #   env_file: .env
+  #   ports: ["8080:8080"]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   (enable in T0.6)
+
+  # frontend:
+  #   build: ./frontend
+  #   ports: ["4200:80"]
+  #   depends_on: [backend]
+  #   (enable in T0.8)
+
+volumes:
+  pgdata:
