@@ -1,12 +1,15 @@
-# ProjectSphere - API Contract (skeleton)
+# ProjectSphere - API Contract
 
-Base path: /api/v1
+Base path: `/api/v1`
+
+> **Swagger UI:** http://localhost:8080/swagger/index.html
+> **OpenAPI spec (JSON):** http://localhost:8080/swagger/doc.json
 
 ## Auth
 
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| POST | /auth/login | public | Single login endpoint for all roles; returns JWT + user. TODO Phase 2 |
+| POST | /auth/login | public | **Implemented.** Body: `{email, password}` -> `{token, user}`. JWT HS256, 24h. 200 OK, or 401 invalid credentials, or 403 deactivated. |
 | POST | /auth/logout | authenticated | TODO Phase 2 |
 | GET | /auth/me | authenticated | Current user profile. TODO Phase 2 |
 
@@ -18,8 +21,9 @@ Base path: /api/v1
 | POST | /admin/tenants | SUPER_ADMIN | Register tenant. TODO |
 | PATCH | /admin/tenants/:id/activate | SUPER_ADMIN | TODO |
 | PATCH | /admin/tenants/:id/deactivate | SUPER_ADMIN | TODO |
-| POST | /admin/support-grants | SUPER_ADMIN | Grant support access. TODO |
-| GET | /admin/support-grants | SUPER_ADMIN | List grants. TODO |
+| POST | /admin/support-grants | SUPER_ADMIN | **Implemented.** Body: `{tenant_id, granted_to, reason, expires_at (RFC3339)}` -> `{id}` 201. |
+| GET | /admin/support-grants | SUPER_ADMIN | **Implemented.** Returns all grants. |
+| POST | /admin/support-grants/:id/revoke | SUPER_ADMIN | **Implemented.** Sets `revoked_at`; returns `{status: "revoked"}`. |
 
 ## Tenant (Org Admin / Project Manager / Team Member)
 
@@ -30,7 +34,7 @@ Base path: /api/v1
 | GET | /tenant/users | ORG_ADMIN | List users. TODO |
 | POST | /tenant/users | ORG_ADMIN | Create user. TODO |
 | PATCH | /tenant/users/:id | ORG_ADMIN | Update role/status. TODO |
-| GET | /tenant/projects | any tenant role | TODO |
+| GET | /tenant/projects | any tenant role | **Implemented (stub).** Returns `{tenant_id, projects: []}`. SUPER_ADMIN requires active support grant + `X-Tenant-Id` header; tenant roles use tenant_id from JWT. |
 | POST | /tenant/projects | ORG_ADMIN, PROJECT_MANAGER | TODO |
 | GET | /tenant/projects/:id | any tenant role | TODO |
 | PATCH | /tenant/projects/:id | PROJECT_MANAGER, ORG_ADMIN | TODO |
@@ -50,19 +54,42 @@ Base path: /api/v1
 | PATCH | /tenant/notifications/:id/read | any tenant role | TODO |
 | GET | /tenant/audit-logs | ORG_ADMIN | TODO |
 
+## Health
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /health | none | **Implemented.** Returns `{"db":"ok","status":"up"}` 200, or `{"db":"down","status":"degraded"}` 503. |
+
+## Support Access
+
+`SUPER_ADMIN` accessing `/tenant/*` must send `X-Tenant-Id: <tenant-uuid>` and hold an active
+`support_access_grants` row where:
+
+- `tenant_id == X-Tenant-Id`
+- `granted_to == sub` (the SUPER_ADMIN user id)
+- `revoked_at IS NULL`
+- `expires_at > now()`
+
+If no active grant -> **403**. Every granted access writes an `audit_logs` row
+(`action: "support_access"`, `entity_type: "tenant"`).
+
+Tenant roles (`ORG_ADMIN`, `PROJECT_MANAGER`, `TEAM_MEMBER`) pass through with
+`tenant_id` taken from the JWT — no grant required.
+
 ## Common Responses
 
 - 200/201/204 success
-- 400 validation error
-- 401 missing/invalid token
-- 403 role mismatch or deactivated tenant/user
+- 400 validation error (`{error: "..."}`)
+- 401 missing/invalid token or invalid credentials
+- 403 role mismatch, deactivated user, or missing support access grant (SUPER_ADMIN)
 - 404 not found OR cross-tenant access (no existence disclosure)
 - 409 conflict (duplicate email)
 - 500 unexpected (logged with request id)
 
 ## TODO (Phase 2+)
 
-- Exact request/response DTOs and validation rules
+- Exact request/response DTOs and validation rules for remaining endpoints
 - Pagination query params (?page=&pageSize=&sort=&order=&q=)
-- OpenAPI/Swagger annotations (swag init into backend/docs/)
 - Rate limits and idempotency notes
+- Refresh token rotation
+- File upload size/type enforcement
