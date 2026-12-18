@@ -1,0 +1,35 @@
+basePath: /api/v1
+info:
+  contact: {}
+  description: Multi-tenant SaaS platform for projects, teams, tasks, comments, attachments,
+    notifications and audit logs.
+  title: ProjectSphere API
+  version: "1.0"
+paths:
+  /health:
+    get:
+      description: Returns API and database health status.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Health check
+      tags:
+      - health
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
