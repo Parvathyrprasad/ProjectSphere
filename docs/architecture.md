@@ -14,6 +14,7 @@ flowchart TD
     subgraph Gin["Go + Gin HTTP API"]
         M1["Recovery"]
         M2["Logger"]
+        M2["Logger"]
         M3["CORS"]
         M4["Auth (JWT verify)"]
         M5["RBAC (role check)"]
@@ -63,15 +64,49 @@ flowchart TD
 ## Folder Structure
 
 projectsphere/
-  backend/  (cmd/server, cmd/seed, ent/schema, internal/{config,database,
-             middleware,handler,service,repository,dto,response}, docs, uploads)
-  frontend/ (src/app/{app.ts,app.html,app.scss,app.routes.ts,app.config.ts,
-             features/{auth/login,super-admin,tenant}}, src/environments,
-             src/styles/{_tokens,_mixins,_base}.scss)
-  docs/     (architecture.md, erd.md, api-contract.md, screenshots/)
+  backend/
+    cmd/server/main.go          Gin bootstrap, health endpoint, Ent init
+    cmd/seed/                   seed CLI (idempotent upsert; Phase 1)
+    ent/                        Ent generated client + entities
+    ent/schema/                 10 schema sources (source of truth)
+    internal/
+      config/                   env loader (walk-up .env)
+      database/                 DB setup helpers
+      middleware/               Recovery, Logger, CORS (JWT/RBAC/TenantContext in Phase 2)
+      handler/                  HTTP handlers (Phase 2)
+      service/                  business logic + transactions (Phase 2)
+      repository/               Ent queries scoped by tenant_id (Phase 2)
+      dto/                      request/response DTOs (Phase 2)
+      response/                 centralized error + JSON helpers (Phase 2)
+    docs/                       generated swagger (Phase 2)
+    uploads/                    uploaded attachments (gitignored, per-tenant)
+    Dockerfile
+    go.mod / go.sum
+    tools.go
+  frontend/
+    src/app/
+      app.ts / app.html / app.scss / app.spec.ts
+      app.routes.ts             lazy: login, super-admin, tenant
+      app.config.ts             provideRouter, provideHttpClient
+      features/
+        auth/login/             LoginComponent
+        super-admin/            SuperAdminHomeComponent + routes
+        tenant/                 TenantHomeComponent + routes
+    src/environments/           environment.ts, environment.development.ts
+    src/styles/                 _tokens.scss, _mixins.scss, _base.scss
+    src/styles.scss
+    angular.json
+    package.json
+  docs/
+    architecture.md
+    erd.md
+    api-contract.md
+    screenshots/
   docker-compose.yml
   .env.example
   .gitattributes
   .gitignore
+  .github/workflows/ci.yml
+  .repomixignore
   README.md
   LICENSE
