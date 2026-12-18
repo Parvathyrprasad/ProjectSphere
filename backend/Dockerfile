@@ -13,9 +13,12 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /server ./cm
 FROM alpine:3.20
 
 RUN apk add --no-cache ca-certificates wget
+RUN adduser -D -u 10001 app
 
 WORKDIR /app
 COPY --from=builder /server /server
+RUN chown app:app /server
 
+USER app
 EXPOSE 8080
 ENTRYPOINT ["/server"]

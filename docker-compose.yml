@@ -25,7 +25,7 @@ services:
       PORT: "8080"
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/projectsphere?sslmode=disable
     ports:
-      - "8081:8080"
+      - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,3 +45,4 @@ services:
 
 volumes:
   pgdata:
+
