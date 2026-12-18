@@ -19,3 +19,9 @@ Thumbs.db
 # IDE
 .idea/
 .vscode/
+
+backend/server.exe
+
+# Go build output
+*.exe
+backend/server*
