@@ -1,0 +1,21 @@
+﻿# Go
+backend/bin/
+backend/server
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Node/Angular
+node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Env & OS
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
