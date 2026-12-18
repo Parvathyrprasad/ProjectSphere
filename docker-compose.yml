@@ -17,14 +17,25 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # backend:
-  #   build: ./backend
-  #   env_file: .env
-  #   ports: ["8080:8080"]
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   (enable in T0.6)
+  backend:
+    build: ./backend
+    container_name: projectsphere-backend
+    env_file: .env
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/projectsphere?sslmode=disable
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
 
   # frontend:
   #   build: ./frontend
