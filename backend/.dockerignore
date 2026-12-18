@@ -1,0 +1,10 @@
+bin/
+uploads/
+.env
+*.log
+.git/
+.gitignore
+Dockerfile
+.dockerignore
+README.md
+*_test.go
