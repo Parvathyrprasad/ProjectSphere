@@ -3,89 +3,160 @@
 Multi-tenant SaaS platform for managing projects, teams, tasks, comments,
 attachments, notifications and audit logs across isolated organizations.
 
-Status: Phase 0 scaffolding in progress. Sections marked TODO are filled in
-as later tasks complete (T0.4-T0.9, then Phases 1+).
-
 ## Project Overview
 
 ProjectSphere lets multiple organizations share one application while keeping
-each tenant's users and business data strictly isolated. Roles: SUPER_ADMIN,
-ORG_ADMIN, PROJECT_MANAGER, TEAM_MEMBER.
+each tenant's users and business data strictly isolated. Roles: `SUPER_ADMIN`,
+`ORG_ADMIN`, `PROJECT_MANAGER`, `TEAM_MEMBER`.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Frontend | Angular (standalone components, signals, SCSS, TypeScript) |
-| Backend | Go, Gin, Ent ORM |
+| Backend | Go 1.27, Gin, Ent ORM |
 | Database | PostgreSQL 16 |
-| Auth | JWT (claims: sub, role, tenant_id, exp), bcrypt |
-| Infra | Docker, Docker Compose, GitHub Actions / GitLab CI |
+| Auth | JWT (claims: `sub`, `role`, `tenant_id`, `exp`), bcrypt |
+| Infra | Docker, Docker Compose, GitHub Actions |
 
 ## Repository Structure
-
-projectsphere/
-  backend/          Go + Gin + Ent API
-  frontend/         Angular SPA
-  docs/             architecture.md, erd.md, api-contract.md, screenshots/
-  docker-compose.yml
-  .env.example
-  .gitattributes
-  .gitignore
-  README.md
 
 ## Prerequisites
 
 - Git
 - Docker Desktop (with Compose v2)
-- Go >= 1.22
-- Node >= 20, npm
-- Angular CLI via npx @angular/cli (no global install needed)
+- Go >= 1.22 (tested with 1.27.2)
+- Node >= 20 (tested with 24.18.0), npm
+- Angular CLI via `npx @angular/cli` (no global install needed)
 
 ## Environment Configuration
 
-Copy .env.example to .env and adjust as needed. .env is gitignored.
+Copy `.env.example` to `.env` and adjust as needed. `.env` is gitignored.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| POSTGRES_USER | postgres | Postgres superuser for the container |
-| POSTGRES_PASSWORD | postgres | Postgres password |
-| POSTGRES_DB | projectsphere | Database name |
-| DATABASE_URL | postgres://postgres:postgres@localhost:5432/projectsphere?sslmode=disable | Connection string used by the Go backend |
-| JWT_SECRET | change-me-in-production | HMAC signing key for JWTs (change in real deployments) |
-| PORT | 8080 | Backend HTTP listen port |
-| UPLOAD_DIR | ./uploads | Directory for uploaded attachments |
-| CORS_ORIGINS | http://localhost:4200 | Allowed origins (comma-separated) |
-| FRONTEND_API_URL | http://localhost:8080/api/v1 | API base URL used by the Angular app |
+| `POSTGRES_USER` | `postgres` | Postgres superuser for the container |
+| `POSTGRES_PASSWORD` | `postgres` | Postgres password |
+| `POSTGRES_DB` | `projectsphere` | Database name |
+| `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/projectsphere?sslmode=disable` | Connection string used by the Go backend |
+| `JWT_SECRET` | `change-me-in-production` | HMAC signing key for JWTs (change in real deployments) |
+| `PORT` | `8080` | Backend HTTP listen port |
+| `UPLOAD_DIR` | `./uploads` | Directory for uploaded attachments |
+| `CORS_ORIGINS` | `http://localhost:4200` | Allowed origins (comma-separated) |
+
+> Note: inside Docker Compose, the backend overrides `DATABASE_URL` to
+> `postgres://postgres:postgres@postgres:5432/projectsphere?sslmode=disable`
+> (service name `postgres`, not `localhost`). Host `go run ./cmd/server` uses
+> the `.env` value with `localhost`.
 
 ## Quick Start
 
-1. Start PostgreSQL:
-   docker compose up -d postgres
-   docker exec projectsphere-db psql -U postgres -d projectsphere -c "SELECT version();"   # TODO T0.4
+### 1. Start PostgreSQL
 
-2. Run the backend:
-   cd backend; go run ./cmd/server                                                        # TODO T0.6
-   curl http://localhost:8080/api/v1/health                                               # TODO T0.6
+```powershell
+docker compose up -d postgres
+docker exec projectsphere-db psql -U postgres -d projectsphere -c "SELECT version();"
 
-3. Run the frontend:
-   cd frontend; npm install; ng serve                                                     # TODO T0.7
+cd backend
+go run ./cmd/server
+```
+
+In another terminal:
+
+```powershell
+curl.exe http://localhost:8080/api/v1/health
+```
+
+### 3. Frontend (host)
+
+```powershell
+cd frontend
+npm install
+npx.cmd ng serve
+```
+
+### 4. Or run the backend in Docker (recommended)
+
+docker compose up -d --build
+docker compose ps
+curl.exe http://localhost:8080/api/v1/health
+```
+
+### 5. Seed demo data (idempotent)
+
+```powershell
+cd backend
+go run ./cmd/seed
+```
 
 ## Testing
 
-TODO - backend unit/integration tests, RBAC/tenant-isolation security tests,
-Angular component/form tests, E2E workflow. (See Phase 2+.)
+### Backend
+```powershell
+cd backend
+go build ./...
+go test ./...
+```
+
+### Frontend
+
+```powershell
+cd frontend
+npx.cmd ng build
+npx.cmd ng test --watch=false
+```
 
 ## Docker
 
-TODO - full docker-compose.yml with postgres + backend + frontend. (See T0.4/T0.6.)
+```powershell
+docker compose up -d --build
+docker compose ps
+curl.exe http://localhost:8080/api/v1/health
+```
+
+- Backend container: `projectsphere-backend`, non-root `uid=10001(app)`, host 8080 -> container 8080.
+- Postgres container: `projectsphere-db`, `postgres:16-alpine`, host 5432.
 
 ## CI
 
-TODO - GitHub Actions or GitLab CI pipeline (build, test, lint). (See Phase 2+.)
+GitHub Actions workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+- backend: `go build ./...`, `go test ./...`
+- frontend: `npm ci`, `npx ng build`, `npx ng test --watch=false`
+- frontend: `npm ci`, `npx ng build`, `npx ng test --watch=false`
+- compose: `docker compose config`
 
 ## Seed Credentials
 
-TODO - Super Admin + per-tenant Org Admin / Project Manager / Team Member.
-(See Phase 1 seed task.)
+Run `cd backend && go run ./cmd/seed` (idempotent):
 
+| Role | Email | Password |
+|---|---|---|
+| SUPER_ADMIN | super@projectsphere.local | Admin@123 |
+| ORG_ADMIN (acme) | admin@acme.local | Password@123 |
+| PROJECT_MANAGER (acme) | pm@acme.local | Password@123 |
+| TEAM_MEMBER (acme) | member@acme.local | Password@123 |
+| ORG_ADMIN (globex) | admin@globex.local | Password@123 |
+| PROJECT_MANAGER (globex) | pm@globex.local | Password@123 |
+| TEAM_MEMBER (globex) | member@globex.local | Password@123 |
+
+## API
+
+- Base URL: `http://localhost:8080/api/v1`
+- Health: `GET /api/v1/health` -> `{"db":"ok","status":"up"}`
+- Login: `POST /api/v1/auth/login` -> `{token, user}` (JWT HS256, 24h)
+- Overview: [`docs/api-contract.md`](docs/api-contract.md)
+- Swagger UI: `http://localhost:8080/swagger/index.html`
+
+## Architecture & Design
+
+- [`docs/architecture.md`](docs/architecture.md)
+- [`docs/erd.md`](docs/erd.md)
+- [`docs/api-contract.md`](docs/api-contract.md)
+- [`docs/erd.md`](docs/erd.md)
+- [`docs/api-contract.md`](docs/api-contract.md)
+- [`docs/api-contract.md`](docs/api-contract.md)
+
+## License
+
+MIT ? see [`LICENSE`](LICENSE).
