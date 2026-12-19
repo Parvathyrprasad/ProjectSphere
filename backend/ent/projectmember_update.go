@@ -14,6 +14,7 @@ import (
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/projectmember"
+	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
 
@@ -86,6 +87,11 @@ func (_u *ProjectMemberUpdate) SetNillableRoleInProject(v *string) *ProjectMembe
 	return _u
 }
 
+// SetTenant sets the "tenant" edge to the Tenant entity.
+func (_u *ProjectMemberUpdate) SetTenant(v *Tenant) *ProjectMemberUpdate {
+	return _u.SetTenantID(v.ID)
+}
+
 // SetProject sets the "project" edge to the Project entity.
 func (_u *ProjectMemberUpdate) SetProject(v *Project) *ProjectMemberUpdate {
 	return _u.SetProjectID(v.ID)
@@ -99,6 +105,12 @@ func (_u *ProjectMemberUpdate) SetUser(v *User) *ProjectMemberUpdate {
 // Mutation returns the ProjectMemberMutation object of the builder.
 func (_u *ProjectMemberUpdate) Mutation() *ProjectMemberMutation {
 	return _u.mutation
+}
+
+// ClearTenant clears the "tenant" edge to the Tenant entity.
+func (_u *ProjectMemberUpdate) ClearTenant() *ProjectMemberUpdate {
+	_u.mutation.ClearTenant()
+	return _u
 }
 
 // ClearProject clears the "project" edge to the Project entity.
@@ -142,6 +154,9 @@ func (_u *ProjectMemberUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ProjectMemberUpdate) check() error {
+	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ProjectMember.tenant"`)
+	}
 	if _u.mutation.ProjectCleared() && len(_u.mutation.ProjectIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ProjectMember.project"`)
 	}
@@ -163,11 +178,37 @@ func (_u *ProjectMemberUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			}
 		}
 	}
-	if value, ok := _u.mutation.TenantID(); ok {
-		_spec.SetField(projectmember.FieldTenantID, field.TypeUUID, value)
-	}
 	if value, ok := _u.mutation.RoleInProject(); ok {
 		_spec.SetField(projectmember.FieldRoleInProject, field.TypeString, value)
+	}
+	if _u.mutation.TenantCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   projectmember.TenantTable,
+			Columns: []string{projectmember.TenantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TenantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   projectmember.TenantTable,
+			Columns: []string{projectmember.TenantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _u.mutation.ProjectCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -303,6 +344,11 @@ func (_u *ProjectMemberUpdateOne) SetNillableRoleInProject(v *string) *ProjectMe
 	return _u
 }
 
+// SetTenant sets the "tenant" edge to the Tenant entity.
+func (_u *ProjectMemberUpdateOne) SetTenant(v *Tenant) *ProjectMemberUpdateOne {
+	return _u.SetTenantID(v.ID)
+}
+
 // SetProject sets the "project" edge to the Project entity.
 func (_u *ProjectMemberUpdateOne) SetProject(v *Project) *ProjectMemberUpdateOne {
 	return _u.SetProjectID(v.ID)
@@ -316,6 +362,12 @@ func (_u *ProjectMemberUpdateOne) SetUser(v *User) *ProjectMemberUpdateOne {
 // Mutation returns the ProjectMemberMutation object of the builder.
 func (_u *ProjectMemberUpdateOne) Mutation() *ProjectMemberMutation {
 	return _u.mutation
+}
+
+// ClearTenant clears the "tenant" edge to the Tenant entity.
+func (_u *ProjectMemberUpdateOne) ClearTenant() *ProjectMemberUpdateOne {
+	_u.mutation.ClearTenant()
+	return _u
 }
 
 // ClearProject clears the "project" edge to the Project entity.
@@ -372,6 +424,9 @@ func (_u *ProjectMemberUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ProjectMemberUpdateOne) check() error {
+	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ProjectMember.tenant"`)
+	}
 	if _u.mutation.ProjectCleared() && len(_u.mutation.ProjectIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "ProjectMember.project"`)
 	}
@@ -410,11 +465,37 @@ func (_u *ProjectMemberUpdateOne) sqlSave(ctx context.Context) (_node *ProjectMe
 			}
 		}
 	}
-	if value, ok := _u.mutation.TenantID(); ok {
-		_spec.SetField(projectmember.FieldTenantID, field.TypeUUID, value)
-	}
 	if value, ok := _u.mutation.RoleInProject(); ok {
 		_spec.SetField(projectmember.FieldRoleInProject, field.TypeString, value)
+	}
+	if _u.mutation.TenantCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   projectmember.TenantTable,
+			Columns: []string{projectmember.TenantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TenantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   projectmember.TenantTable,
+			Columns: []string{projectmember.TenantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _u.mutation.ProjectCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -18,20 +18,18 @@ type Tenant struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID uuid.UUID `json:"id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Slug holds the value of the "slug" field.
 	Slug string `json:"slug,omitempty"`
 	// ContactEmail holds the value of the "contact_email" field.
-	ContactEmail *string `json:"contact_email,omitempty"`
-	// ContactPhone holds the value of the "contact_phone" field.
-	ContactPhone *string `json:"contact_phone,omitempty"`
+	ContactEmail string `json:"contact_email,omitempty"`
 	// Status holds the value of the "status" field.
 	Status tenant.Status `json:"status,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TenantQuery when eager-loading is set.
 	Edges        TenantEdges `json:"edges"`
@@ -44,12 +42,14 @@ type TenantEdges struct {
 	Users []*User `json:"users,omitempty"`
 	// Projects holds the value of the projects edge.
 	Projects []*Project `json:"projects,omitempty"`
+	// ProjectMembers holds the value of the project_members edge.
+	ProjectMembers []*ProjectMember `json:"project_members,omitempty"`
 	// Tasks holds the value of the tasks edge.
 	Tasks []*Task `json:"tasks,omitempty"`
-	// Comments holds the value of the comments edge.
-	Comments []*Comment `json:"comments,omitempty"`
-	// Attachments holds the value of the attachments edge.
-	Attachments []*Attachment `json:"attachments,omitempty"`
+	// TaskComments holds the value of the task_comments edge.
+	TaskComments []*TaskComment `json:"task_comments,omitempty"`
+	// TaskAttachments holds the value of the task_attachments edge.
+	TaskAttachments []*TaskAttachment `json:"task_attachments,omitempty"`
 	// Notifications holds the value of the notifications edge.
 	Notifications []*Notification `json:"notifications,omitempty"`
 	// AuditLogs holds the value of the audit_logs edge.
@@ -58,7 +58,7 @@ type TenantEdges struct {
 	SupportAccessGrants []*SupportAccessGrant `json:"support_access_grants,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [8]bool
+	loadedTypes [9]bool
 }
 
 // UsersOrErr returns the Users value or an error if the edge
@@ -79,37 +79,46 @@ func (e TenantEdges) ProjectsOrErr() ([]*Project, error) {
 	return nil, &NotLoadedError{edge: "projects"}
 }
 
+// ProjectMembersOrErr returns the ProjectMembers value or an error if the edge
+// was not loaded in eager-loading.
+func (e TenantEdges) ProjectMembersOrErr() ([]*ProjectMember, error) {
+	if e.loadedTypes[2] {
+		return e.ProjectMembers, nil
+	}
+	return nil, &NotLoadedError{edge: "project_members"}
+}
+
 // TasksOrErr returns the Tasks value or an error if the edge
 // was not loaded in eager-loading.
 func (e TenantEdges) TasksOrErr() ([]*Task, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.Tasks, nil
 	}
 	return nil, &NotLoadedError{edge: "tasks"}
 }
 
-// CommentsOrErr returns the Comments value or an error if the edge
+// TaskCommentsOrErr returns the TaskComments value or an error if the edge
 // was not loaded in eager-loading.
-func (e TenantEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[3] {
-		return e.Comments, nil
+func (e TenantEdges) TaskCommentsOrErr() ([]*TaskComment, error) {
+	if e.loadedTypes[4] {
+		return e.TaskComments, nil
 	}
-	return nil, &NotLoadedError{edge: "comments"}
+	return nil, &NotLoadedError{edge: "task_comments"}
 }
 
-// AttachmentsOrErr returns the Attachments value or an error if the edge
+// TaskAttachmentsOrErr returns the TaskAttachments value or an error if the edge
 // was not loaded in eager-loading.
-func (e TenantEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[4] {
-		return e.Attachments, nil
+func (e TenantEdges) TaskAttachmentsOrErr() ([]*TaskAttachment, error) {
+	if e.loadedTypes[5] {
+		return e.TaskAttachments, nil
 	}
-	return nil, &NotLoadedError{edge: "attachments"}
+	return nil, &NotLoadedError{edge: "task_attachments"}
 }
 
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e TenantEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -118,7 +127,7 @@ func (e TenantEdges) NotificationsOrErr() ([]*Notification, error) {
 // AuditLogsOrErr returns the AuditLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e TenantEdges) AuditLogsOrErr() ([]*AuditLog, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.AuditLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "audit_logs"}
@@ -127,7 +136,7 @@ func (e TenantEdges) AuditLogsOrErr() ([]*AuditLog, error) {
 // SupportAccessGrantsOrErr returns the SupportAccessGrants value or an error if the edge
 // was not loaded in eager-loading.
 func (e TenantEdges) SupportAccessGrantsOrErr() ([]*SupportAccessGrant, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.SupportAccessGrants, nil
 	}
 	return nil, &NotLoadedError{edge: "support_access_grants"}
@@ -138,7 +147,7 @@ func (*Tenant) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case tenant.FieldName, tenant.FieldSlug, tenant.FieldContactEmail, tenant.FieldContactPhone, tenant.FieldStatus:
+		case tenant.FieldName, tenant.FieldSlug, tenant.FieldContactEmail, tenant.FieldStatus:
 			values[i] = new(sql.NullString)
 		case tenant.FieldCreatedAt, tenant.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -165,6 +174,18 @@ func (_m *Tenant) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.ID = *value
 			}
+		case tenant.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case tenant.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
 		case tenant.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
@@ -181,33 +202,13 @@ func (_m *Tenant) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field contact_email", values[i])
 			} else if value.Valid {
-				_m.ContactEmail = new(string)
-				*_m.ContactEmail = value.String
-			}
-		case tenant.FieldContactPhone:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field contact_phone", values[i])
-			} else if value.Valid {
-				_m.ContactPhone = new(string)
-				*_m.ContactPhone = value.String
+				_m.ContactEmail = value.String
 			}
 		case tenant.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = tenant.Status(value.String)
-			}
-		case tenant.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case tenant.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -232,19 +233,24 @@ func (_m *Tenant) QueryProjects() *ProjectQuery {
 	return NewTenantClient(_m.config).QueryProjects(_m)
 }
 
+// QueryProjectMembers queries the "project_members" edge of the Tenant entity.
+func (_m *Tenant) QueryProjectMembers() *ProjectMemberQuery {
+	return NewTenantClient(_m.config).QueryProjectMembers(_m)
+}
+
 // QueryTasks queries the "tasks" edge of the Tenant entity.
 func (_m *Tenant) QueryTasks() *TaskQuery {
 	return NewTenantClient(_m.config).QueryTasks(_m)
 }
 
-// QueryComments queries the "comments" edge of the Tenant entity.
-func (_m *Tenant) QueryComments() *CommentQuery {
-	return NewTenantClient(_m.config).QueryComments(_m)
+// QueryTaskComments queries the "task_comments" edge of the Tenant entity.
+func (_m *Tenant) QueryTaskComments() *TaskCommentQuery {
+	return NewTenantClient(_m.config).QueryTaskComments(_m)
 }
 
-// QueryAttachments queries the "attachments" edge of the Tenant entity.
-func (_m *Tenant) QueryAttachments() *AttachmentQuery {
-	return NewTenantClient(_m.config).QueryAttachments(_m)
+// QueryTaskAttachments queries the "task_attachments" edge of the Tenant entity.
+func (_m *Tenant) QueryTaskAttachments() *TaskAttachmentQuery {
+	return NewTenantClient(_m.config).QueryTaskAttachments(_m)
 }
 
 // QueryNotifications queries the "notifications" edge of the Tenant entity.
@@ -285,30 +291,23 @@ func (_m *Tenant) String() string {
 	var builder strings.Builder
 	builder.WriteString("Tenant(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
 	builder.WriteString("slug=")
 	builder.WriteString(_m.Slug)
 	builder.WriteString(", ")
-	if v := _m.ContactEmail; v != nil {
-		builder.WriteString("contact_email=")
-		builder.WriteString(*v)
-	}
-	builder.WriteString(", ")
-	if v := _m.ContactPhone; v != nil {
-		builder.WriteString("contact_phone=")
-		builder.WriteString(*v)
-	}
+	builder.WriteString("contact_email=")
+	builder.WriteString(_m.ContactEmail)
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }

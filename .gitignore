@@ -24,3 +24,11 @@ backend/server.exe
 
 # Go build output
 *.exe
+
+# Local database backups and uploaded files
+backend/*.dump
+backend/storage/
+backend/sample.txt
+
+backend/.env
+

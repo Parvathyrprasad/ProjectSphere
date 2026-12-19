@@ -16,26 +16,32 @@ const (
 	Label = "user"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldTenantID holds the string denoting the tenant_id field in the database.
-	FieldTenantID = "tenant_id"
-	// FieldEmail holds the string denoting the email field in the database.
-	FieldEmail = "email"
-	// FieldPasswordHash holds the string denoting the password_hash field in the database.
-	FieldPasswordHash = "password_hash"
-	// FieldFullName holds the string denoting the full_name field in the database.
-	FieldFullName = "full_name"
-	// FieldRole holds the string denoting the role field in the database.
-	FieldRole = "role"
-	// FieldIsActive holds the string denoting the is_active field in the database.
-	FieldIsActive = "is_active"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
+	// FieldTenantID holds the string denoting the tenant_id field in the database.
+	FieldTenantID = "tenant_id"
+	// FieldFullName holds the string denoting the full_name field in the database.
+	FieldFullName = "full_name"
+	// FieldEmail holds the string denoting the email field in the database.
+	FieldEmail = "email"
+	// FieldPasswordHash holds the string denoting the password_hash field in the database.
+	FieldPasswordHash = "password_hash"
+	// FieldRole holds the string denoting the role field in the database.
+	FieldRole = "role"
+	// FieldIsActive holds the string denoting the is_active field in the database.
+	FieldIsActive = "is_active"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
 	EdgeTenant = "tenant"
-	// EdgeProjectMembers holds the string denoting the project_members edge name in mutations.
-	EdgeProjectMembers = "project_members"
+	// EdgeManagedProjects holds the string denoting the managed_projects edge name in mutations.
+	EdgeManagedProjects = "managed_projects"
+	// EdgeAssignedTasks holds the string denoting the assigned_tasks edge name in mutations.
+	EdgeAssignedTasks = "assigned_tasks"
+	// EdgeCreatedTasks holds the string denoting the created_tasks edge name in mutations.
+	EdgeCreatedTasks = "created_tasks"
+	// EdgeMemberships holds the string denoting the memberships edge name in mutations.
+	EdgeMemberships = "memberships"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
 	EdgeComments = "comments"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
@@ -44,6 +50,10 @@ const (
 	EdgeNotifications = "notifications"
 	// EdgeAuditLogs holds the string denoting the audit_logs edge name in mutations.
 	EdgeAuditLogs = "audit_logs"
+	// EdgeGrantedSupportAccessGrants holds the string denoting the granted_support_access_grants edge name in mutations.
+	EdgeGrantedSupportAccessGrants = "granted_support_access_grants"
+	// EdgeReceivedSupportAccessGrants holds the string denoting the received_support_access_grants edge name in mutations.
+	EdgeReceivedSupportAccessGrants = "received_support_access_grants"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// TenantTable is the table that holds the tenant relation/edge.
@@ -53,27 +63,48 @@ const (
 	TenantInverseTable = "tenants"
 	// TenantColumn is the table column denoting the tenant relation/edge.
 	TenantColumn = "tenant_id"
-	// ProjectMembersTable is the table that holds the project_members relation/edge.
-	ProjectMembersTable = "project_members"
-	// ProjectMembersInverseTable is the table name for the ProjectMember entity.
+	// ManagedProjectsTable is the table that holds the managed_projects relation/edge.
+	ManagedProjectsTable = "projects"
+	// ManagedProjectsInverseTable is the table name for the Project entity.
+	// It exists in this package in order to avoid circular dependency with the "project" package.
+	ManagedProjectsInverseTable = "projects"
+	// ManagedProjectsColumn is the table column denoting the managed_projects relation/edge.
+	ManagedProjectsColumn = "manager_id"
+	// AssignedTasksTable is the table that holds the assigned_tasks relation/edge.
+	AssignedTasksTable = "tasks"
+	// AssignedTasksInverseTable is the table name for the Task entity.
+	// It exists in this package in order to avoid circular dependency with the "task" package.
+	AssignedTasksInverseTable = "tasks"
+	// AssignedTasksColumn is the table column denoting the assigned_tasks relation/edge.
+	AssignedTasksColumn = "assignee_id"
+	// CreatedTasksTable is the table that holds the created_tasks relation/edge.
+	CreatedTasksTable = "tasks"
+	// CreatedTasksInverseTable is the table name for the Task entity.
+	// It exists in this package in order to avoid circular dependency with the "task" package.
+	CreatedTasksInverseTable = "tasks"
+	// CreatedTasksColumn is the table column denoting the created_tasks relation/edge.
+	CreatedTasksColumn = "created_by_id"
+	// MembershipsTable is the table that holds the memberships relation/edge.
+	MembershipsTable = "project_members"
+	// MembershipsInverseTable is the table name for the ProjectMember entity.
 	// It exists in this package in order to avoid circular dependency with the "projectmember" package.
-	ProjectMembersInverseTable = "project_members"
-	// ProjectMembersColumn is the table column denoting the project_members relation/edge.
-	ProjectMembersColumn = "user_id"
+	MembershipsInverseTable = "project_members"
+	// MembershipsColumn is the table column denoting the memberships relation/edge.
+	MembershipsColumn = "user_id"
 	// CommentsTable is the table that holds the comments relation/edge.
-	CommentsTable = "comments"
-	// CommentsInverseTable is the table name for the Comment entity.
-	// It exists in this package in order to avoid circular dependency with the "comment" package.
-	CommentsInverseTable = "comments"
+	CommentsTable = "task_comments"
+	// CommentsInverseTable is the table name for the TaskComment entity.
+	// It exists in this package in order to avoid circular dependency with the "taskcomment" package.
+	CommentsInverseTable = "task_comments"
 	// CommentsColumn is the table column denoting the comments relation/edge.
 	CommentsColumn = "author_id"
 	// AttachmentsTable is the table that holds the attachments relation/edge.
-	AttachmentsTable = "attachments"
-	// AttachmentsInverseTable is the table name for the Attachment entity.
-	// It exists in this package in order to avoid circular dependency with the "attachment" package.
-	AttachmentsInverseTable = "attachments"
+	AttachmentsTable = "task_attachments"
+	// AttachmentsInverseTable is the table name for the TaskAttachment entity.
+	// It exists in this package in order to avoid circular dependency with the "taskattachment" package.
+	AttachmentsInverseTable = "task_attachments"
 	// AttachmentsColumn is the table column denoting the attachments relation/edge.
-	AttachmentsColumn = "uploaded_by"
+	AttachmentsColumn = "uploaded_by_id"
 	// NotificationsTable is the table that holds the notifications relation/edge.
 	NotificationsTable = "notifications"
 	// NotificationsInverseTable is the table name for the Notification entity.
@@ -88,19 +119,33 @@ const (
 	AuditLogsInverseTable = "audit_logs"
 	// AuditLogsColumn is the table column denoting the audit_logs relation/edge.
 	AuditLogsColumn = "actor_id"
+	// GrantedSupportAccessGrantsTable is the table that holds the granted_support_access_grants relation/edge.
+	GrantedSupportAccessGrantsTable = "support_access_grants"
+	// GrantedSupportAccessGrantsInverseTable is the table name for the SupportAccessGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "supportaccessgrant" package.
+	GrantedSupportAccessGrantsInverseTable = "support_access_grants"
+	// GrantedSupportAccessGrantsColumn is the table column denoting the granted_support_access_grants relation/edge.
+	GrantedSupportAccessGrantsColumn = "granted_by"
+	// ReceivedSupportAccessGrantsTable is the table that holds the received_support_access_grants relation/edge.
+	ReceivedSupportAccessGrantsTable = "support_access_grants"
+	// ReceivedSupportAccessGrantsInverseTable is the table name for the SupportAccessGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "supportaccessgrant" package.
+	ReceivedSupportAccessGrantsInverseTable = "support_access_grants"
+	// ReceivedSupportAccessGrantsColumn is the table column denoting the received_support_access_grants relation/edge.
+	ReceivedSupportAccessGrantsColumn = "granted_to"
 )
 
 // Columns holds all SQL columns for user fields.
 var Columns = []string{
 	FieldID,
-	FieldTenantID,
-	FieldEmail,
-	FieldPasswordHash,
-	FieldFullName,
-	FieldRole,
-	FieldIsActive,
 	FieldCreatedAt,
 	FieldUpdatedAt,
+	FieldTenantID,
+	FieldFullName,
+	FieldEmail,
+	FieldPasswordHash,
+	FieldRole,
+	FieldIsActive,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -114,20 +159,20 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
-	EmailValidator func(string) error
-	// PasswordHashValidator is a validator for the "password_hash" field. It is called by the builders before save.
-	PasswordHashValidator func(string) error
-	// FullNameValidator is a validator for the "full_name" field. It is called by the builders before save.
-	FullNameValidator func(string) error
-	// DefaultIsActive holds the default value on creation for the "is_active" field.
-	DefaultIsActive bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// FullNameValidator is a validator for the "full_name" field. It is called by the builders before save.
+	FullNameValidator func(string) error
+	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
+	EmailValidator func(string) error
+	// PasswordHashValidator is a validator for the "password_hash" field. It is called by the builders before save.
+	PasswordHashValidator func(string) error
+	// DefaultIsActive holds the default value on creation for the "is_active" field.
+	DefaultIsActive bool
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -165,9 +210,24 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
 // ByTenantID orders the results by the tenant_id field.
 func ByTenantID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTenantID, opts...).ToFunc()
+}
+
+// ByFullName orders the results by the full_name field.
+func ByFullName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFullName, opts...).ToFunc()
 }
 
 // ByEmail orders the results by the email field.
@@ -180,11 +240,6 @@ func ByPasswordHash(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPasswordHash, opts...).ToFunc()
 }
 
-// ByFullName orders the results by the full_name field.
-func ByFullName(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldFullName, opts...).ToFunc()
-}
-
 // ByRole orders the results by the role field.
 func ByRole(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRole, opts...).ToFunc()
@@ -195,16 +250,6 @@ func ByIsActive(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsActive, opts...).ToFunc()
 }
 
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
-}
-
 // ByTenantField orders the results by tenant field.
 func ByTenantField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -212,17 +257,59 @@ func ByTenantField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
-// ByProjectMembersCount orders the results by project_members count.
-func ByProjectMembersCount(opts ...sql.OrderTermOption) OrderOption {
+// ByManagedProjectsCount orders the results by managed_projects count.
+func ByManagedProjectsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newProjectMembersStep(), opts...)
+		sqlgraph.OrderByNeighborsCount(s, newManagedProjectsStep(), opts...)
 	}
 }
 
-// ByProjectMembers orders the results by project_members terms.
-func ByProjectMembers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+// ByManagedProjects orders the results by managed_projects terms.
+func ByManagedProjects(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newProjectMembersStep(), append([]sql.OrderTerm{term}, terms...)...)
+		sqlgraph.OrderByNeighborTerms(s, newManagedProjectsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAssignedTasksCount orders the results by assigned_tasks count.
+func ByAssignedTasksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAssignedTasksStep(), opts...)
+	}
+}
+
+// ByAssignedTasks orders the results by assigned_tasks terms.
+func ByAssignedTasks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAssignedTasksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCreatedTasksCount orders the results by created_tasks count.
+func ByCreatedTasksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCreatedTasksStep(), opts...)
+	}
+}
+
+// ByCreatedTasks orders the results by created_tasks terms.
+func ByCreatedTasks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreatedTasksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByMembershipsCount orders the results by memberships count.
+func ByMembershipsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newMembershipsStep(), opts...)
+	}
+}
+
+// ByMemberships orders the results by memberships terms.
+func ByMemberships(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMembershipsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -281,6 +368,34 @@ func ByAuditLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newAuditLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByGrantedSupportAccessGrantsCount orders the results by granted_support_access_grants count.
+func ByGrantedSupportAccessGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newGrantedSupportAccessGrantsStep(), opts...)
+	}
+}
+
+// ByGrantedSupportAccessGrants orders the results by granted_support_access_grants terms.
+func ByGrantedSupportAccessGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newGrantedSupportAccessGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByReceivedSupportAccessGrantsCount orders the results by received_support_access_grants count.
+func ByReceivedSupportAccessGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newReceivedSupportAccessGrantsStep(), opts...)
+	}
+}
+
+// ByReceivedSupportAccessGrants orders the results by received_support_access_grants terms.
+func ByReceivedSupportAccessGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReceivedSupportAccessGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newTenantStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -288,11 +403,32 @@ func newTenantStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.M2O, true, TenantTable, TenantColumn),
 	)
 }
-func newProjectMembersStep() *sqlgraph.Step {
+func newManagedProjectsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(ProjectMembersInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, ProjectMembersTable, ProjectMembersColumn),
+		sqlgraph.To(ManagedProjectsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ManagedProjectsTable, ManagedProjectsColumn),
+	)
+}
+func newAssignedTasksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AssignedTasksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AssignedTasksTable, AssignedTasksColumn),
+	)
+}
+func newCreatedTasksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreatedTasksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CreatedTasksTable, CreatedTasksColumn),
+	)
+}
+func newMembershipsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MembershipsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MembershipsTable, MembershipsColumn),
 	)
 }
 func newCommentsStep() *sqlgraph.Step {
@@ -321,5 +457,19 @@ func newAuditLogsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AuditLogsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AuditLogsTable, AuditLogsColumn),
+	)
+}
+func newGrantedSupportAccessGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(GrantedSupportAccessGrantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, GrantedSupportAccessGrantsTable, GrantedSupportAccessGrantsColumn),
+	)
+}
+func newReceivedSupportAccessGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReceivedSupportAccessGrantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ReceivedSupportAccessGrantsTable, ReceivedSupportAccessGrantsColumn),
 	)
 }

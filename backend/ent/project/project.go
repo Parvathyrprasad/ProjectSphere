@@ -16,8 +16,14 @@ const (
 	Label = "project"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updated_at"
 	// FieldTenantID holds the string denoting the tenant_id field in the database.
 	FieldTenantID = "tenant_id"
+	// FieldManagerID holds the string denoting the manager_id field in the database.
+	FieldManagerID = "manager_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldDescription holds the string denoting the description field in the database.
@@ -28,18 +34,12 @@ const (
 	FieldPriority = "priority"
 	// FieldStartDate holds the string denoting the start_date field in the database.
 	FieldStartDate = "start_date"
-	// FieldDueDate holds the string denoting the due_date field in the database.
-	FieldDueDate = "due_date"
-	// FieldManagerID holds the string denoting the manager_id field in the database.
-	FieldManagerID = "manager_id"
-	// FieldCreatedBy holds the string denoting the created_by field in the database.
-	FieldCreatedBy = "created_by"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "created_at"
-	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
-	FieldUpdatedAt = "updated_at"
+	// FieldEndDate holds the string denoting the end_date field in the database.
+	FieldEndDate = "end_date"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
 	EdgeTenant = "tenant"
+	// EdgeManager holds the string denoting the manager edge name in mutations.
+	EdgeManager = "manager"
 	// EdgeMembers holds the string denoting the members edge name in mutations.
 	EdgeMembers = "members"
 	// EdgeTasks holds the string denoting the tasks edge name in mutations.
@@ -53,6 +53,13 @@ const (
 	TenantInverseTable = "tenants"
 	// TenantColumn is the table column denoting the tenant relation/edge.
 	TenantColumn = "tenant_id"
+	// ManagerTable is the table that holds the manager relation/edge.
+	ManagerTable = "projects"
+	// ManagerInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	ManagerInverseTable = "users"
+	// ManagerColumn is the table column denoting the manager relation/edge.
+	ManagerColumn = "manager_id"
 	// MembersTable is the table that holds the members relation/edge.
 	MembersTable = "project_members"
 	// MembersInverseTable is the table name for the ProjectMember entity.
@@ -72,17 +79,16 @@ const (
 // Columns holds all SQL columns for project fields.
 var Columns = []string{
 	FieldID,
+	FieldCreatedAt,
+	FieldUpdatedAt,
 	FieldTenantID,
+	FieldManagerID,
 	FieldName,
 	FieldDescription,
 	FieldStatus,
 	FieldPriority,
 	FieldStartDate,
-	FieldDueDate,
-	FieldManagerID,
-	FieldCreatedBy,
-	FieldCreatedAt,
-	FieldUpdatedAt,
+	FieldEndDate,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -96,16 +102,14 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// NameValidator is a validator for the "name" field. It is called by the builders before save.
-	NameValidator func(string) error
-	// DefaultDescription holds the default value on creation for the "description" field.
-	DefaultDescription string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// NameValidator is a validator for the "name" field. It is called by the builders before save.
+	NameValidator func(string) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -113,16 +117,15 @@ var (
 // Status defines the type for the "status" enum field.
 type Status string
 
-// StatusPLANNING is the default value of the Status enum.
-const DefaultStatus = StatusPLANNING
+// StatusPLANNED is the default value of the Status enum.
+const DefaultStatus = StatusPLANNED
 
 // Status values.
 const (
-	StatusPLANNING  Status = "PLANNING"
+	StatusPLANNED   Status = "PLANNED"
 	StatusACTIVE    Status = "ACTIVE"
-	StatusON_HOLD   Status = "ON_HOLD"
 	StatusCOMPLETED Status = "COMPLETED"
-	StatusARCHIVED  Status = "ARCHIVED"
+	StatusON_HOLD   Status = "ON_HOLD"
 )
 
 func (s Status) String() string {
@@ -132,7 +135,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPLANNING, StatusACTIVE, StatusON_HOLD, StatusCOMPLETED, StatusARCHIVED:
+	case StatusPLANNED, StatusACTIVE, StatusCOMPLETED, StatusON_HOLD:
 		return nil
 	default:
 		return fmt.Errorf("project: invalid enum value for status field: %q", s)
@@ -147,10 +150,9 @@ const DefaultPriority = PriorityMEDIUM
 
 // Priority values.
 const (
-	PriorityLOW      Priority = "LOW"
-	PriorityMEDIUM   Priority = "MEDIUM"
-	PriorityHIGH     Priority = "HIGH"
-	PriorityCRITICAL Priority = "CRITICAL"
+	PriorityLOW    Priority = "LOW"
+	PriorityMEDIUM Priority = "MEDIUM"
+	PriorityHIGH   Priority = "HIGH"
 )
 
 func (pr Priority) String() string {
@@ -160,7 +162,7 @@ func (pr Priority) String() string {
 // PriorityValidator is a validator for the "priority" field enum values. It is called by the builders before save.
 func PriorityValidator(pr Priority) error {
 	switch pr {
-	case PriorityLOW, PriorityMEDIUM, PriorityHIGH, PriorityCRITICAL:
+	case PriorityLOW, PriorityMEDIUM, PriorityHIGH:
 		return nil
 	default:
 		return fmt.Errorf("project: invalid enum value for priority field: %q", pr)
@@ -175,9 +177,24 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
 // ByTenantID orders the results by the tenant_id field.
 func ByTenantID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTenantID, opts...).ToFunc()
+}
+
+// ByManagerID orders the results by the manager_id field.
+func ByManagerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldManagerID, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.
@@ -205,35 +222,22 @@ func ByStartDate(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStartDate, opts...).ToFunc()
 }
 
-// ByDueDate orders the results by the due_date field.
-func ByDueDate(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDueDate, opts...).ToFunc()
-}
-
-// ByManagerID orders the results by the manager_id field.
-func ByManagerID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldManagerID, opts...).ToFunc()
-}
-
-// ByCreatedBy orders the results by the created_by field.
-func ByCreatedBy(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedBy, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+// ByEndDate orders the results by the end_date field.
+func ByEndDate(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEndDate, opts...).ToFunc()
 }
 
 // ByTenantField orders the results by tenant field.
 func ByTenantField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newTenantStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByManagerField orders the results by manager field.
+func ByManagerField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newManagerStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -269,6 +273,13 @@ func newTenantStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TenantInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, TenantTable, TenantColumn),
+	)
+}
+func newManagerStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ManagerInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ManagerTable, ManagerColumn),
 	)
 }
 func newMembersStep() *sqlgraph.Step {

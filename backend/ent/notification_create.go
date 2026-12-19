@@ -23,6 +23,20 @@ type NotificationCreate struct {
 	hooks    []Hook
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *NotificationCreate) SetCreatedAt(v time.Time) *NotificationCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableCreatedAt(v *time.Time) *NotificationCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (_c *NotificationCreate) SetTenantID(v uuid.UUID) *NotificationCreate {
 	_c.mutation.SetTenantID(v)
@@ -32,12 +46,6 @@ func (_c *NotificationCreate) SetTenantID(v uuid.UUID) *NotificationCreate {
 // SetUserID sets the "user_id" field.
 func (_c *NotificationCreate) SetUserID(v uuid.UUID) *NotificationCreate {
 	_c.mutation.SetUserID(v)
-	return _c
-}
-
-// SetType sets the "type" field.
-func (_c *NotificationCreate) SetType(v string) *NotificationCreate {
-	_c.mutation.SetType(v)
 	return _c
 }
 
@@ -53,14 +61,6 @@ func (_c *NotificationCreate) SetMessage(v string) *NotificationCreate {
 	return _c
 }
 
-// SetNillableMessage sets the "message" field if the given value is not nil.
-func (_c *NotificationCreate) SetNillableMessage(v *string) *NotificationCreate {
-	if v != nil {
-		_c.SetMessage(*v)
-	}
-	return _c
-}
-
 // SetIsRead sets the "is_read" field.
 func (_c *NotificationCreate) SetIsRead(v bool) *NotificationCreate {
 	_c.mutation.SetIsRead(v)
@@ -71,20 +71,6 @@ func (_c *NotificationCreate) SetIsRead(v bool) *NotificationCreate {
 func (_c *NotificationCreate) SetNillableIsRead(v *bool) *NotificationCreate {
 	if v != nil {
 		_c.SetIsRead(*v)
-	}
-	return _c
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (_c *NotificationCreate) SetCreatedAt(v time.Time) *NotificationCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *NotificationCreate) SetNillableCreatedAt(v *time.Time) *NotificationCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
 	}
 	return _c
 }
@@ -148,17 +134,13 @@ func (_c *NotificationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *NotificationCreate) defaults() {
-	if _, ok := _c.mutation.Message(); !ok {
-		v := notification.DefaultMessage
-		_c.mutation.SetMessage(v)
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := notification.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.IsRead(); !ok {
 		v := notification.DefaultIsRead
 		_c.mutation.SetIsRead(v)
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := notification.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := notification.DefaultID()
@@ -168,19 +150,14 @@ func (_c *NotificationCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *NotificationCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Notification.created_at"`)}
+	}
 	if _, ok := _c.mutation.TenantID(); !ok {
 		return &ValidationError{Name: "tenant_id", err: errors.New(`ent: missing required field "Notification.tenant_id"`)}
 	}
 	if _, ok := _c.mutation.UserID(); !ok {
 		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "Notification.user_id"`)}
-	}
-	if _, ok := _c.mutation.GetType(); !ok {
-		return &ValidationError{Name: "type", err: errors.New(`ent: missing required field "Notification.type"`)}
-	}
-	if v, ok := _c.mutation.GetType(); ok {
-		if err := notification.TypeValidator(v); err != nil {
-			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "Notification.type": %w`, err)}
-		}
 	}
 	if _, ok := _c.mutation.Title(); !ok {
 		return &ValidationError{Name: "title", err: errors.New(`ent: missing required field "Notification.title"`)}
@@ -193,11 +170,13 @@ func (_c *NotificationCreate) check() error {
 	if _, ok := _c.mutation.Message(); !ok {
 		return &ValidationError{Name: "message", err: errors.New(`ent: missing required field "Notification.message"`)}
 	}
+	if v, ok := _c.mutation.Message(); ok {
+		if err := notification.MessageValidator(v); err != nil {
+			return &ValidationError{Name: "message", err: fmt.Errorf(`ent: validator failed for field "Notification.message": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.IsRead(); !ok {
 		return &ValidationError{Name: "is_read", err: errors.New(`ent: missing required field "Notification.is_read"`)}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Notification.created_at"`)}
 	}
 	if len(_c.mutation.TenantIDs()) == 0 {
 		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "Notification.tenant"`)}
@@ -240,9 +219,9 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
-	if value, ok := _c.mutation.GetType(); ok {
-		_spec.SetField(notification.FieldType, field.TypeString, value)
-		_node.Type = value
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(notification.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
 	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(notification.FieldTitle, field.TypeString, value)
@@ -255,10 +234,6 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.IsRead(); ok {
 		_spec.SetField(notification.FieldIsRead, field.TypeBool, value)
 		_node.IsRead = value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(notification.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
 	}
 	if nodes := _c.mutation.TenantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

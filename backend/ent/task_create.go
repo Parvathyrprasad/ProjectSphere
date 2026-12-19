@@ -11,11 +11,12 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // TaskCreate is the builder for creating a Task entity.
@@ -23,6 +24,34 @@ type TaskCreate struct {
 	config
 	mutation *TaskMutation
 	hooks    []Hook
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *TaskCreate) SetCreatedAt(v time.Time) *TaskCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableCreatedAt(v *time.Time) *TaskCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *TaskCreate) SetUpdatedAt(v time.Time) *TaskCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableUpdatedAt(v *time.Time) *TaskCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
 }
 
 // SetTenantID sets the "tenant_id" field.
@@ -34,6 +63,26 @@ func (_c *TaskCreate) SetTenantID(v uuid.UUID) *TaskCreate {
 // SetProjectID sets the "project_id" field.
 func (_c *TaskCreate) SetProjectID(v uuid.UUID) *TaskCreate {
 	_c.mutation.SetProjectID(v)
+	return _c
+}
+
+// SetAssigneeID sets the "assignee_id" field.
+func (_c *TaskCreate) SetAssigneeID(v uuid.UUID) *TaskCreate {
+	_c.mutation.SetAssigneeID(v)
+	return _c
+}
+
+// SetNillableAssigneeID sets the "assignee_id" field if the given value is not nil.
+func (_c *TaskCreate) SetNillableAssigneeID(v *uuid.UUID) *TaskCreate {
+	if v != nil {
+		_c.SetAssigneeID(*v)
+	}
+	return _c
+}
+
+// SetCreatedByID sets the "created_by_id" field.
+func (_c *TaskCreate) SetCreatedByID(v uuid.UUID) *TaskCreate {
+	_c.mutation.SetCreatedByID(v)
 	return _c
 }
 
@@ -85,34 +134,6 @@ func (_c *TaskCreate) SetNillablePriority(v *task.Priority) *TaskCreate {
 	return _c
 }
 
-// SetAssigneeID sets the "assignee_id" field.
-func (_c *TaskCreate) SetAssigneeID(v uuid.UUID) *TaskCreate {
-	_c.mutation.SetAssigneeID(v)
-	return _c
-}
-
-// SetNillableAssigneeID sets the "assignee_id" field if the given value is not nil.
-func (_c *TaskCreate) SetNillableAssigneeID(v *uuid.UUID) *TaskCreate {
-	if v != nil {
-		_c.SetAssigneeID(*v)
-	}
-	return _c
-}
-
-// SetCreatedBy sets the "created_by" field.
-func (_c *TaskCreate) SetCreatedBy(v uuid.UUID) *TaskCreate {
-	_c.mutation.SetCreatedBy(v)
-	return _c
-}
-
-// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
-func (_c *TaskCreate) SetNillableCreatedBy(v *uuid.UUID) *TaskCreate {
-	if v != nil {
-		_c.SetCreatedBy(*v)
-	}
-	return _c
-}
-
 // SetDueDate sets the "due_date" field.
 func (_c *TaskCreate) SetDueDate(v time.Time) *TaskCreate {
 	_c.mutation.SetDueDate(v)
@@ -123,34 +144,6 @@ func (_c *TaskCreate) SetDueDate(v time.Time) *TaskCreate {
 func (_c *TaskCreate) SetNillableDueDate(v *time.Time) *TaskCreate {
 	if v != nil {
 		_c.SetDueDate(*v)
-	}
-	return _c
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (_c *TaskCreate) SetCreatedAt(v time.Time) *TaskCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *TaskCreate) SetNillableCreatedAt(v *time.Time) *TaskCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *TaskCreate) SetUpdatedAt(v time.Time) *TaskCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *TaskCreate) SetNillableUpdatedAt(v *time.Time) *TaskCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
 	}
 	return _c
 }
@@ -179,14 +172,30 @@ func (_c *TaskCreate) SetProject(v *Project) *TaskCreate {
 	return _c.SetProjectID(v.ID)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
+// SetAssignee sets the "assignee" edge to the User entity.
+func (_c *TaskCreate) SetAssignee(v *User) *TaskCreate {
+	return _c.SetAssigneeID(v.ID)
+}
+
+// SetCreatorID sets the "creator" edge to the User entity by ID.
+func (_c *TaskCreate) SetCreatorID(id uuid.UUID) *TaskCreate {
+	_c.mutation.SetCreatorID(id)
+	return _c
+}
+
+// SetCreator sets the "creator" edge to the User entity.
+func (_c *TaskCreate) SetCreator(v *User) *TaskCreate {
+	return _c.SetCreatorID(v.ID)
+}
+
+// AddCommentIDs adds the "comments" edge to the TaskComment entity by IDs.
 func (_c *TaskCreate) AddCommentIDs(ids ...uuid.UUID) *TaskCreate {
 	_c.mutation.AddCommentIDs(ids...)
 	return _c
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_c *TaskCreate) AddComments(v ...*Comment) *TaskCreate {
+// AddComments adds the "comments" edges to the TaskComment entity.
+func (_c *TaskCreate) AddComments(v ...*TaskComment) *TaskCreate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -194,14 +203,14 @@ func (_c *TaskCreate) AddComments(v ...*Comment) *TaskCreate {
 	return _c.AddCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
+// AddAttachmentIDs adds the "attachments" edge to the TaskAttachment entity by IDs.
 func (_c *TaskCreate) AddAttachmentIDs(ids ...uuid.UUID) *TaskCreate {
 	_c.mutation.AddAttachmentIDs(ids...)
 	return _c
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_c *TaskCreate) AddAttachments(v ...*Attachment) *TaskCreate {
+// AddAttachments adds the "attachments" edges to the TaskAttachment entity.
+func (_c *TaskCreate) AddAttachments(v ...*TaskAttachment) *TaskCreate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -244,9 +253,13 @@ func (_c *TaskCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *TaskCreate) defaults() {
-	if _, ok := _c.mutation.Description(); !ok {
-		v := task.DefaultDescription
-		_c.mutation.SetDescription(v)
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := task.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		v := task.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := task.DefaultStatus
@@ -256,14 +269,6 @@ func (_c *TaskCreate) defaults() {
 		v := task.DefaultPriority
 		_c.mutation.SetPriority(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := task.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		v := task.DefaultUpdatedAt()
-		_c.mutation.SetUpdatedAt(v)
-	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := task.DefaultID()
 		_c.mutation.SetID(v)
@@ -272,11 +277,20 @@ func (_c *TaskCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *TaskCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Task.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Task.updated_at"`)}
+	}
 	if _, ok := _c.mutation.TenantID(); !ok {
 		return &ValidationError{Name: "tenant_id", err: errors.New(`ent: missing required field "Task.tenant_id"`)}
 	}
 	if _, ok := _c.mutation.ProjectID(); !ok {
 		return &ValidationError{Name: "project_id", err: errors.New(`ent: missing required field "Task.project_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedByID(); !ok {
+		return &ValidationError{Name: "created_by_id", err: errors.New(`ent: missing required field "Task.created_by_id"`)}
 	}
 	if _, ok := _c.mutation.Title(); !ok {
 		return &ValidationError{Name: "title", err: errors.New(`ent: missing required field "Task.title"`)}
@@ -302,17 +316,14 @@ func (_c *TaskCreate) check() error {
 			return &ValidationError{Name: "priority", err: fmt.Errorf(`ent: validator failed for field "Task.priority": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Task.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Task.updated_at"`)}
-	}
 	if len(_c.mutation.TenantIDs()) == 0 {
 		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "Task.tenant"`)}
 	}
 	if len(_c.mutation.ProjectIDs()) == 0 {
 		return &ValidationError{Name: "project", err: errors.New(`ent: missing required edge "Task.project"`)}
+	}
+	if len(_c.mutation.CreatorIDs()) == 0 {
+		return &ValidationError{Name: "creator", err: errors.New(`ent: missing required edge "Task.creator"`)}
 	}
 	return nil
 }
@@ -349,6 +360,14 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(task.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(task.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(task.FieldTitle, field.TypeString, value)
 		_node.Title = value
@@ -365,25 +384,9 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 		_spec.SetField(task.FieldPriority, field.TypeEnum, value)
 		_node.Priority = value
 	}
-	if value, ok := _c.mutation.AssigneeID(); ok {
-		_spec.SetField(task.FieldAssigneeID, field.TypeUUID, value)
-		_node.AssigneeID = &value
-	}
-	if value, ok := _c.mutation.CreatedBy(); ok {
-		_spec.SetField(task.FieldCreatedBy, field.TypeUUID, value)
-		_node.CreatedBy = &value
-	}
 	if value, ok := _c.mutation.DueDate(); ok {
 		_spec.SetField(task.FieldDueDate, field.TypeTime, value)
 		_node.DueDate = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(task.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(task.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
 	}
 	if nodes := _c.mutation.TenantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -419,6 +422,40 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 		_node.ProjectID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.AssigneeIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.AssigneeTable,
+			Columns: []string{task.AssigneeColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AssigneeID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreatorIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   task.CreatorTable,
+			Columns: []string{task.CreatorColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CreatedByID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.CommentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -427,7 +464,7 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			Columns: []string{task.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -443,7 +480,7 @@ func (_c *TaskCreate) createSpec() (*Task, *sqlgraph.CreateSpec) {
 			Columns: []string{task.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

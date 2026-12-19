@@ -12,12 +12,15 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
 	"github.com/projectsphere/backend/ent/auditlog"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/notification"
 	"github.com/projectsphere/backend/ent/predicate"
+	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/projectmember"
+	"github.com/projectsphere/backend/ent/supportaccessgrant"
+	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
@@ -32,6 +35,12 @@ type UserUpdate struct {
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdate) Where(ps ...predicate.User) *UserUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *UserUpdate) SetUpdatedAt(v time.Time) *UserUpdate {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -52,6 +61,20 @@ func (_u *UserUpdate) SetNillableTenantID(v *uuid.UUID) *UserUpdate {
 // ClearTenantID clears the value of the "tenant_id" field.
 func (_u *UserUpdate) ClearTenantID() *UserUpdate {
 	_u.mutation.ClearTenantID()
+	return _u
+}
+
+// SetFullName sets the "full_name" field.
+func (_u *UserUpdate) SetFullName(v string) *UserUpdate {
+	_u.mutation.SetFullName(v)
+	return _u
+}
+
+// SetNillableFullName sets the "full_name" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableFullName(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetFullName(*v)
+	}
 	return _u
 }
 
@@ -79,20 +102,6 @@ func (_u *UserUpdate) SetPasswordHash(v string) *UserUpdate {
 func (_u *UserUpdate) SetNillablePasswordHash(v *string) *UserUpdate {
 	if v != nil {
 		_u.SetPasswordHash(*v)
-	}
-	return _u
-}
-
-// SetFullName sets the "full_name" field.
-func (_u *UserUpdate) SetFullName(v string) *UserUpdate {
-	_u.mutation.SetFullName(v)
-	return _u
-}
-
-// SetNillableFullName sets the "full_name" field if the given value is not nil.
-func (_u *UserUpdate) SetNillableFullName(v *string) *UserUpdate {
-	if v != nil {
-		_u.SetFullName(*v)
 	}
 	return _u
 }
@@ -125,40 +134,79 @@ func (_u *UserUpdate) SetNillableIsActive(v *bool) *UserUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *UserUpdate) SetUpdatedAt(v time.Time) *UserUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *UserUpdate) SetTenant(v *Tenant) *UserUpdate {
 	return _u.SetTenantID(v.ID)
 }
 
-// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
-func (_u *UserUpdate) AddProjectMemberIDs(ids ...uuid.UUID) *UserUpdate {
-	_u.mutation.AddProjectMemberIDs(ids...)
+// AddManagedProjectIDs adds the "managed_projects" edge to the Project entity by IDs.
+func (_u *UserUpdate) AddManagedProjectIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddManagedProjectIDs(ids...)
 	return _u
 }
 
-// AddProjectMembers adds the "project_members" edges to the ProjectMember entity.
-func (_u *UserUpdate) AddProjectMembers(v ...*ProjectMember) *UserUpdate {
+// AddManagedProjects adds the "managed_projects" edges to the Project entity.
+func (_u *UserUpdate) AddManagedProjects(v ...*Project) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddProjectMemberIDs(ids...)
+	return _u.AddManagedProjectIDs(ids...)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
+// AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by IDs.
+func (_u *UserUpdate) AddAssignedTaskIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddAssignedTaskIDs(ids...)
+	return _u
+}
+
+// AddAssignedTasks adds the "assigned_tasks" edges to the Task entity.
+func (_u *UserUpdate) AddAssignedTasks(v ...*Task) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAssignedTaskIDs(ids...)
+}
+
+// AddCreatedTaskIDs adds the "created_tasks" edge to the Task entity by IDs.
+func (_u *UserUpdate) AddCreatedTaskIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddCreatedTaskIDs(ids...)
+	return _u
+}
+
+// AddCreatedTasks adds the "created_tasks" edges to the Task entity.
+func (_u *UserUpdate) AddCreatedTasks(v ...*Task) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedTaskIDs(ids...)
+}
+
+// AddMembershipIDs adds the "memberships" edge to the ProjectMember entity by IDs.
+func (_u *UserUpdate) AddMembershipIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddMembershipIDs(ids...)
+	return _u
+}
+
+// AddMemberships adds the "memberships" edges to the ProjectMember entity.
+func (_u *UserUpdate) AddMemberships(v ...*ProjectMember) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMembershipIDs(ids...)
+}
+
+// AddCommentIDs adds the "comments" edge to the TaskComment entity by IDs.
 func (_u *UserUpdate) AddCommentIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.AddCommentIDs(ids...)
 	return _u
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_u *UserUpdate) AddComments(v ...*Comment) *UserUpdate {
+// AddComments adds the "comments" edges to the TaskComment entity.
+func (_u *UserUpdate) AddComments(v ...*TaskComment) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -166,14 +214,14 @@ func (_u *UserUpdate) AddComments(v ...*Comment) *UserUpdate {
 	return _u.AddCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
+// AddAttachmentIDs adds the "attachments" edge to the TaskAttachment entity by IDs.
 func (_u *UserUpdate) AddAttachmentIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.AddAttachmentIDs(ids...)
 	return _u
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_u *UserUpdate) AddAttachments(v ...*Attachment) *UserUpdate {
+// AddAttachments adds the "attachments" edges to the TaskAttachment entity.
+func (_u *UserUpdate) AddAttachments(v ...*TaskAttachment) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -211,6 +259,36 @@ func (_u *UserUpdate) AddAuditLogs(v ...*AuditLog) *UserUpdate {
 	return _u.AddAuditLogIDs(ids...)
 }
 
+// AddGrantedSupportAccessGrantIDs adds the "granted_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (_u *UserUpdate) AddGrantedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddGrantedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// AddGrantedSupportAccessGrants adds the "granted_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdate) AddGrantedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddGrantedSupportAccessGrantIDs(ids...)
+}
+
+// AddReceivedSupportAccessGrantIDs adds the "received_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (_u *UserUpdate) AddReceivedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.AddReceivedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// AddReceivedSupportAccessGrants adds the "received_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdate) AddReceivedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReceivedSupportAccessGrantIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -222,41 +300,104 @@ func (_u *UserUpdate) ClearTenant() *UserUpdate {
 	return _u
 }
 
-// ClearProjectMembers clears all "project_members" edges to the ProjectMember entity.
-func (_u *UserUpdate) ClearProjectMembers() *UserUpdate {
-	_u.mutation.ClearProjectMembers()
+// ClearManagedProjects clears all "managed_projects" edges to the Project entity.
+func (_u *UserUpdate) ClearManagedProjects() *UserUpdate {
+	_u.mutation.ClearManagedProjects()
 	return _u
 }
 
-// RemoveProjectMemberIDs removes the "project_members" edge to ProjectMember entities by IDs.
-func (_u *UserUpdate) RemoveProjectMemberIDs(ids ...uuid.UUID) *UserUpdate {
-	_u.mutation.RemoveProjectMemberIDs(ids...)
+// RemoveManagedProjectIDs removes the "managed_projects" edge to Project entities by IDs.
+func (_u *UserUpdate) RemoveManagedProjectIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveManagedProjectIDs(ids...)
 	return _u
 }
 
-// RemoveProjectMembers removes "project_members" edges to ProjectMember entities.
-func (_u *UserUpdate) RemoveProjectMembers(v ...*ProjectMember) *UserUpdate {
+// RemoveManagedProjects removes "managed_projects" edges to Project entities.
+func (_u *UserUpdate) RemoveManagedProjects(v ...*Project) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveProjectMemberIDs(ids...)
+	return _u.RemoveManagedProjectIDs(ids...)
 }
 
-// ClearComments clears all "comments" edges to the Comment entity.
+// ClearAssignedTasks clears all "assigned_tasks" edges to the Task entity.
+func (_u *UserUpdate) ClearAssignedTasks() *UserUpdate {
+	_u.mutation.ClearAssignedTasks()
+	return _u
+}
+
+// RemoveAssignedTaskIDs removes the "assigned_tasks" edge to Task entities by IDs.
+func (_u *UserUpdate) RemoveAssignedTaskIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveAssignedTaskIDs(ids...)
+	return _u
+}
+
+// RemoveAssignedTasks removes "assigned_tasks" edges to Task entities.
+func (_u *UserUpdate) RemoveAssignedTasks(v ...*Task) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAssignedTaskIDs(ids...)
+}
+
+// ClearCreatedTasks clears all "created_tasks" edges to the Task entity.
+func (_u *UserUpdate) ClearCreatedTasks() *UserUpdate {
+	_u.mutation.ClearCreatedTasks()
+	return _u
+}
+
+// RemoveCreatedTaskIDs removes the "created_tasks" edge to Task entities by IDs.
+func (_u *UserUpdate) RemoveCreatedTaskIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveCreatedTaskIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedTasks removes "created_tasks" edges to Task entities.
+func (_u *UserUpdate) RemoveCreatedTasks(v ...*Task) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedTaskIDs(ids...)
+}
+
+// ClearMemberships clears all "memberships" edges to the ProjectMember entity.
+func (_u *UserUpdate) ClearMemberships() *UserUpdate {
+	_u.mutation.ClearMemberships()
+	return _u
+}
+
+// RemoveMembershipIDs removes the "memberships" edge to ProjectMember entities by IDs.
+func (_u *UserUpdate) RemoveMembershipIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveMembershipIDs(ids...)
+	return _u
+}
+
+// RemoveMemberships removes "memberships" edges to ProjectMember entities.
+func (_u *UserUpdate) RemoveMemberships(v ...*ProjectMember) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMembershipIDs(ids...)
+}
+
+// ClearComments clears all "comments" edges to the TaskComment entity.
 func (_u *UserUpdate) ClearComments() *UserUpdate {
 	_u.mutation.ClearComments()
 	return _u
 }
 
-// RemoveCommentIDs removes the "comments" edge to Comment entities by IDs.
+// RemoveCommentIDs removes the "comments" edge to TaskComment entities by IDs.
 func (_u *UserUpdate) RemoveCommentIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.RemoveCommentIDs(ids...)
 	return _u
 }
 
-// RemoveComments removes "comments" edges to Comment entities.
-func (_u *UserUpdate) RemoveComments(v ...*Comment) *UserUpdate {
+// RemoveComments removes "comments" edges to TaskComment entities.
+func (_u *UserUpdate) RemoveComments(v ...*TaskComment) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -264,20 +405,20 @@ func (_u *UserUpdate) RemoveComments(v ...*Comment) *UserUpdate {
 	return _u.RemoveCommentIDs(ids...)
 }
 
-// ClearAttachments clears all "attachments" edges to the Attachment entity.
+// ClearAttachments clears all "attachments" edges to the TaskAttachment entity.
 func (_u *UserUpdate) ClearAttachments() *UserUpdate {
 	_u.mutation.ClearAttachments()
 	return _u
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to Attachment entities by IDs.
+// RemoveAttachmentIDs removes the "attachments" edge to TaskAttachment entities by IDs.
 func (_u *UserUpdate) RemoveAttachmentIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.RemoveAttachmentIDs(ids...)
 	return _u
 }
 
-// RemoveAttachments removes "attachments" edges to Attachment entities.
-func (_u *UserUpdate) RemoveAttachments(v ...*Attachment) *UserUpdate {
+// RemoveAttachments removes "attachments" edges to TaskAttachment entities.
+func (_u *UserUpdate) RemoveAttachments(v ...*TaskAttachment) *UserUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -327,6 +468,48 @@ func (_u *UserUpdate) RemoveAuditLogs(v ...*AuditLog) *UserUpdate {
 	return _u.RemoveAuditLogIDs(ids...)
 }
 
+// ClearGrantedSupportAccessGrants clears all "granted_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdate) ClearGrantedSupportAccessGrants() *UserUpdate {
+	_u.mutation.ClearGrantedSupportAccessGrants()
+	return _u
+}
+
+// RemoveGrantedSupportAccessGrantIDs removes the "granted_support_access_grants" edge to SupportAccessGrant entities by IDs.
+func (_u *UserUpdate) RemoveGrantedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveGrantedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// RemoveGrantedSupportAccessGrants removes "granted_support_access_grants" edges to SupportAccessGrant entities.
+func (_u *UserUpdate) RemoveGrantedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveGrantedSupportAccessGrantIDs(ids...)
+}
+
+// ClearReceivedSupportAccessGrants clears all "received_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdate) ClearReceivedSupportAccessGrants() *UserUpdate {
+	_u.mutation.ClearReceivedSupportAccessGrants()
+	return _u
+}
+
+// RemoveReceivedSupportAccessGrantIDs removes the "received_support_access_grants" edge to SupportAccessGrant entities by IDs.
+func (_u *UserUpdate) RemoveReceivedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdate {
+	_u.mutation.RemoveReceivedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// RemoveReceivedSupportAccessGrants removes "received_support_access_grants" edges to SupportAccessGrant entities.
+func (_u *UserUpdate) RemoveReceivedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReceivedSupportAccessGrantIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -365,6 +548,11 @@ func (_u *UserUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *UserUpdate) check() error {
+	if v, ok := _u.mutation.FullName(); ok {
+		if err := user.FullNameValidator(v); err != nil {
+			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Email(); ok {
 		if err := user.EmailValidator(v); err != nil {
 			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
@@ -373,11 +561,6 @@ func (_u *UserUpdate) check() error {
 	if v, ok := _u.mutation.PasswordHash(); ok {
 		if err := user.PasswordHashValidator(v); err != nil {
 			return &ValidationError{Name: "password_hash", err: fmt.Errorf(`ent: validator failed for field "User.password_hash": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.FullName(); ok {
-		if err := user.FullNameValidator(v); err != nil {
-			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.Role(); ok {
@@ -400,23 +583,23 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(user.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.FullName(); ok {
+		_spec.SetField(user.FieldFullName, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PasswordHash(); ok {
 		_spec.SetField(user.FieldPasswordHash, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.FullName(); ok {
-		_spec.SetField(user.FieldFullName, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.Role(); ok {
 		_spec.SetField(user.FieldRole, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.IsActive(); ok {
 		_spec.SetField(user.FieldIsActive, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(user.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -447,12 +630,147 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ProjectMembersCleared() {
+	if _u.mutation.ManagedProjectsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedManagedProjectsIDs(); len(nodes) > 0 && !_u.mutation.ManagedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ManagedProjectsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AssignedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAssignedTasksIDs(); len(nodes) > 0 && !_u.mutation.AssignedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AssignedTasksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedTasksIDs(); len(nodes) > 0 && !_u.mutation.CreatedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedTasksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MembershipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -460,12 +778,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedProjectMembersIDs(); len(nodes) > 0 && !_u.mutation.ProjectMembersCleared() {
+	if nodes := _u.mutation.RemovedMembershipsIDs(); len(nodes) > 0 && !_u.mutation.MembershipsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -476,12 +794,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.ProjectMembersIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MembershipsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -500,7 +818,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -513,7 +831,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -529,7 +847,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -545,7 +863,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -558,7 +876,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -574,7 +892,7 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -672,6 +990,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.GrantedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedGrantedSupportAccessGrantsIDs(); len(nodes) > 0 && !_u.mutation.GrantedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.GrantedSupportAccessGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReceivedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReceivedSupportAccessGrantsIDs(); len(nodes) > 0 && !_u.mutation.ReceivedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReceivedSupportAccessGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{user.Label}
@@ -692,6 +1100,12 @@ type UserUpdateOne struct {
 	mutation *UserMutation
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *UserUpdateOne) SetUpdatedAt(v time.Time) *UserUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (_u *UserUpdateOne) SetTenantID(v uuid.UUID) *UserUpdateOne {
 	_u.mutation.SetTenantID(v)
@@ -709,6 +1123,20 @@ func (_u *UserUpdateOne) SetNillableTenantID(v *uuid.UUID) *UserUpdateOne {
 // ClearTenantID clears the value of the "tenant_id" field.
 func (_u *UserUpdateOne) ClearTenantID() *UserUpdateOne {
 	_u.mutation.ClearTenantID()
+	return _u
+}
+
+// SetFullName sets the "full_name" field.
+func (_u *UserUpdateOne) SetFullName(v string) *UserUpdateOne {
+	_u.mutation.SetFullName(v)
+	return _u
+}
+
+// SetNillableFullName sets the "full_name" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableFullName(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetFullName(*v)
+	}
 	return _u
 }
 
@@ -736,20 +1164,6 @@ func (_u *UserUpdateOne) SetPasswordHash(v string) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillablePasswordHash(v *string) *UserUpdateOne {
 	if v != nil {
 		_u.SetPasswordHash(*v)
-	}
-	return _u
-}
-
-// SetFullName sets the "full_name" field.
-func (_u *UserUpdateOne) SetFullName(v string) *UserUpdateOne {
-	_u.mutation.SetFullName(v)
-	return _u
-}
-
-// SetNillableFullName sets the "full_name" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillableFullName(v *string) *UserUpdateOne {
-	if v != nil {
-		_u.SetFullName(*v)
 	}
 	return _u
 }
@@ -782,40 +1196,79 @@ func (_u *UserUpdateOne) SetNillableIsActive(v *bool) *UserUpdateOne {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *UserUpdateOne) SetUpdatedAt(v time.Time) *UserUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *UserUpdateOne) SetTenant(v *Tenant) *UserUpdateOne {
 	return _u.SetTenantID(v.ID)
 }
 
-// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
-func (_u *UserUpdateOne) AddProjectMemberIDs(ids ...uuid.UUID) *UserUpdateOne {
-	_u.mutation.AddProjectMemberIDs(ids...)
+// AddManagedProjectIDs adds the "managed_projects" edge to the Project entity by IDs.
+func (_u *UserUpdateOne) AddManagedProjectIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddManagedProjectIDs(ids...)
 	return _u
 }
 
-// AddProjectMembers adds the "project_members" edges to the ProjectMember entity.
-func (_u *UserUpdateOne) AddProjectMembers(v ...*ProjectMember) *UserUpdateOne {
+// AddManagedProjects adds the "managed_projects" edges to the Project entity.
+func (_u *UserUpdateOne) AddManagedProjects(v ...*Project) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddProjectMemberIDs(ids...)
+	return _u.AddManagedProjectIDs(ids...)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
+// AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by IDs.
+func (_u *UserUpdateOne) AddAssignedTaskIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddAssignedTaskIDs(ids...)
+	return _u
+}
+
+// AddAssignedTasks adds the "assigned_tasks" edges to the Task entity.
+func (_u *UserUpdateOne) AddAssignedTasks(v ...*Task) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAssignedTaskIDs(ids...)
+}
+
+// AddCreatedTaskIDs adds the "created_tasks" edge to the Task entity by IDs.
+func (_u *UserUpdateOne) AddCreatedTaskIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddCreatedTaskIDs(ids...)
+	return _u
+}
+
+// AddCreatedTasks adds the "created_tasks" edges to the Task entity.
+func (_u *UserUpdateOne) AddCreatedTasks(v ...*Task) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedTaskIDs(ids...)
+}
+
+// AddMembershipIDs adds the "memberships" edge to the ProjectMember entity by IDs.
+func (_u *UserUpdateOne) AddMembershipIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddMembershipIDs(ids...)
+	return _u
+}
+
+// AddMemberships adds the "memberships" edges to the ProjectMember entity.
+func (_u *UserUpdateOne) AddMemberships(v ...*ProjectMember) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMembershipIDs(ids...)
+}
+
+// AddCommentIDs adds the "comments" edge to the TaskComment entity by IDs.
 func (_u *UserUpdateOne) AddCommentIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.AddCommentIDs(ids...)
 	return _u
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_u *UserUpdateOne) AddComments(v ...*Comment) *UserUpdateOne {
+// AddComments adds the "comments" edges to the TaskComment entity.
+func (_u *UserUpdateOne) AddComments(v ...*TaskComment) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -823,14 +1276,14 @@ func (_u *UserUpdateOne) AddComments(v ...*Comment) *UserUpdateOne {
 	return _u.AddCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
+// AddAttachmentIDs adds the "attachments" edge to the TaskAttachment entity by IDs.
 func (_u *UserUpdateOne) AddAttachmentIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.AddAttachmentIDs(ids...)
 	return _u
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_u *UserUpdateOne) AddAttachments(v ...*Attachment) *UserUpdateOne {
+// AddAttachments adds the "attachments" edges to the TaskAttachment entity.
+func (_u *UserUpdateOne) AddAttachments(v ...*TaskAttachment) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -868,6 +1321,36 @@ func (_u *UserUpdateOne) AddAuditLogs(v ...*AuditLog) *UserUpdateOne {
 	return _u.AddAuditLogIDs(ids...)
 }
 
+// AddGrantedSupportAccessGrantIDs adds the "granted_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (_u *UserUpdateOne) AddGrantedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddGrantedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// AddGrantedSupportAccessGrants adds the "granted_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdateOne) AddGrantedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddGrantedSupportAccessGrantIDs(ids...)
+}
+
+// AddReceivedSupportAccessGrantIDs adds the "received_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (_u *UserUpdateOne) AddReceivedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.AddReceivedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// AddReceivedSupportAccessGrants adds the "received_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdateOne) AddReceivedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReceivedSupportAccessGrantIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -879,41 +1362,104 @@ func (_u *UserUpdateOne) ClearTenant() *UserUpdateOne {
 	return _u
 }
 
-// ClearProjectMembers clears all "project_members" edges to the ProjectMember entity.
-func (_u *UserUpdateOne) ClearProjectMembers() *UserUpdateOne {
-	_u.mutation.ClearProjectMembers()
+// ClearManagedProjects clears all "managed_projects" edges to the Project entity.
+func (_u *UserUpdateOne) ClearManagedProjects() *UserUpdateOne {
+	_u.mutation.ClearManagedProjects()
 	return _u
 }
 
-// RemoveProjectMemberIDs removes the "project_members" edge to ProjectMember entities by IDs.
-func (_u *UserUpdateOne) RemoveProjectMemberIDs(ids ...uuid.UUID) *UserUpdateOne {
-	_u.mutation.RemoveProjectMemberIDs(ids...)
+// RemoveManagedProjectIDs removes the "managed_projects" edge to Project entities by IDs.
+func (_u *UserUpdateOne) RemoveManagedProjectIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveManagedProjectIDs(ids...)
 	return _u
 }
 
-// RemoveProjectMembers removes "project_members" edges to ProjectMember entities.
-func (_u *UserUpdateOne) RemoveProjectMembers(v ...*ProjectMember) *UserUpdateOne {
+// RemoveManagedProjects removes "managed_projects" edges to Project entities.
+func (_u *UserUpdateOne) RemoveManagedProjects(v ...*Project) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveProjectMemberIDs(ids...)
+	return _u.RemoveManagedProjectIDs(ids...)
 }
 
-// ClearComments clears all "comments" edges to the Comment entity.
+// ClearAssignedTasks clears all "assigned_tasks" edges to the Task entity.
+func (_u *UserUpdateOne) ClearAssignedTasks() *UserUpdateOne {
+	_u.mutation.ClearAssignedTasks()
+	return _u
+}
+
+// RemoveAssignedTaskIDs removes the "assigned_tasks" edge to Task entities by IDs.
+func (_u *UserUpdateOne) RemoveAssignedTaskIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveAssignedTaskIDs(ids...)
+	return _u
+}
+
+// RemoveAssignedTasks removes "assigned_tasks" edges to Task entities.
+func (_u *UserUpdateOne) RemoveAssignedTasks(v ...*Task) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAssignedTaskIDs(ids...)
+}
+
+// ClearCreatedTasks clears all "created_tasks" edges to the Task entity.
+func (_u *UserUpdateOne) ClearCreatedTasks() *UserUpdateOne {
+	_u.mutation.ClearCreatedTasks()
+	return _u
+}
+
+// RemoveCreatedTaskIDs removes the "created_tasks" edge to Task entities by IDs.
+func (_u *UserUpdateOne) RemoveCreatedTaskIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveCreatedTaskIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedTasks removes "created_tasks" edges to Task entities.
+func (_u *UserUpdateOne) RemoveCreatedTasks(v ...*Task) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedTaskIDs(ids...)
+}
+
+// ClearMemberships clears all "memberships" edges to the ProjectMember entity.
+func (_u *UserUpdateOne) ClearMemberships() *UserUpdateOne {
+	_u.mutation.ClearMemberships()
+	return _u
+}
+
+// RemoveMembershipIDs removes the "memberships" edge to ProjectMember entities by IDs.
+func (_u *UserUpdateOne) RemoveMembershipIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveMembershipIDs(ids...)
+	return _u
+}
+
+// RemoveMemberships removes "memberships" edges to ProjectMember entities.
+func (_u *UserUpdateOne) RemoveMemberships(v ...*ProjectMember) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMembershipIDs(ids...)
+}
+
+// ClearComments clears all "comments" edges to the TaskComment entity.
 func (_u *UserUpdateOne) ClearComments() *UserUpdateOne {
 	_u.mutation.ClearComments()
 	return _u
 }
 
-// RemoveCommentIDs removes the "comments" edge to Comment entities by IDs.
+// RemoveCommentIDs removes the "comments" edge to TaskComment entities by IDs.
 func (_u *UserUpdateOne) RemoveCommentIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.RemoveCommentIDs(ids...)
 	return _u
 }
 
-// RemoveComments removes "comments" edges to Comment entities.
-func (_u *UserUpdateOne) RemoveComments(v ...*Comment) *UserUpdateOne {
+// RemoveComments removes "comments" edges to TaskComment entities.
+func (_u *UserUpdateOne) RemoveComments(v ...*TaskComment) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -921,20 +1467,20 @@ func (_u *UserUpdateOne) RemoveComments(v ...*Comment) *UserUpdateOne {
 	return _u.RemoveCommentIDs(ids...)
 }
 
-// ClearAttachments clears all "attachments" edges to the Attachment entity.
+// ClearAttachments clears all "attachments" edges to the TaskAttachment entity.
 func (_u *UserUpdateOne) ClearAttachments() *UserUpdateOne {
 	_u.mutation.ClearAttachments()
 	return _u
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to Attachment entities by IDs.
+// RemoveAttachmentIDs removes the "attachments" edge to TaskAttachment entities by IDs.
 func (_u *UserUpdateOne) RemoveAttachmentIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.RemoveAttachmentIDs(ids...)
 	return _u
 }
 
-// RemoveAttachments removes "attachments" edges to Attachment entities.
-func (_u *UserUpdateOne) RemoveAttachments(v ...*Attachment) *UserUpdateOne {
+// RemoveAttachments removes "attachments" edges to TaskAttachment entities.
+func (_u *UserUpdateOne) RemoveAttachments(v ...*TaskAttachment) *UserUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
@@ -982,6 +1528,48 @@ func (_u *UserUpdateOne) RemoveAuditLogs(v ...*AuditLog) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAuditLogIDs(ids...)
+}
+
+// ClearGrantedSupportAccessGrants clears all "granted_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdateOne) ClearGrantedSupportAccessGrants() *UserUpdateOne {
+	_u.mutation.ClearGrantedSupportAccessGrants()
+	return _u
+}
+
+// RemoveGrantedSupportAccessGrantIDs removes the "granted_support_access_grants" edge to SupportAccessGrant entities by IDs.
+func (_u *UserUpdateOne) RemoveGrantedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveGrantedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// RemoveGrantedSupportAccessGrants removes "granted_support_access_grants" edges to SupportAccessGrant entities.
+func (_u *UserUpdateOne) RemoveGrantedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveGrantedSupportAccessGrantIDs(ids...)
+}
+
+// ClearReceivedSupportAccessGrants clears all "received_support_access_grants" edges to the SupportAccessGrant entity.
+func (_u *UserUpdateOne) ClearReceivedSupportAccessGrants() *UserUpdateOne {
+	_u.mutation.ClearReceivedSupportAccessGrants()
+	return _u
+}
+
+// RemoveReceivedSupportAccessGrantIDs removes the "received_support_access_grants" edge to SupportAccessGrant entities by IDs.
+func (_u *UserUpdateOne) RemoveReceivedSupportAccessGrantIDs(ids ...uuid.UUID) *UserUpdateOne {
+	_u.mutation.RemoveReceivedSupportAccessGrantIDs(ids...)
+	return _u
+}
+
+// RemoveReceivedSupportAccessGrants removes "received_support_access_grants" edges to SupportAccessGrant entities.
+func (_u *UserUpdateOne) RemoveReceivedSupportAccessGrants(v ...*SupportAccessGrant) *UserUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReceivedSupportAccessGrantIDs(ids...)
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -1035,6 +1623,11 @@ func (_u *UserUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *UserUpdateOne) check() error {
+	if v, ok := _u.mutation.FullName(); ok {
+		if err := user.FullNameValidator(v); err != nil {
+			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Email(); ok {
 		if err := user.EmailValidator(v); err != nil {
 			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
@@ -1043,11 +1636,6 @@ func (_u *UserUpdateOne) check() error {
 	if v, ok := _u.mutation.PasswordHash(); ok {
 		if err := user.PasswordHashValidator(v); err != nil {
 			return &ValidationError{Name: "password_hash", err: fmt.Errorf(`ent: validator failed for field "User.password_hash": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.FullName(); ok {
-		if err := user.FullNameValidator(v); err != nil {
-			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.Role(); ok {
@@ -1087,23 +1675,23 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(user.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.FullName(); ok {
+		_spec.SetField(user.FieldFullName, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PasswordHash(); ok {
 		_spec.SetField(user.FieldPasswordHash, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.FullName(); ok {
-		_spec.SetField(user.FieldFullName, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.Role(); ok {
 		_spec.SetField(user.FieldRole, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.IsActive(); ok {
 		_spec.SetField(user.FieldIsActive, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(user.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1134,12 +1722,147 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ProjectMembersCleared() {
+	if _u.mutation.ManagedProjectsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedManagedProjectsIDs(); len(nodes) > 0 && !_u.mutation.ManagedProjectsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ManagedProjectsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ManagedProjectsTable,
+			Columns: []string{user.ManagedProjectsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AssignedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAssignedTasksIDs(); len(nodes) > 0 && !_u.mutation.AssignedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AssignedTasksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AssignedTasksTable,
+			Columns: []string{user.AssignedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedTasksIDs(); len(nodes) > 0 && !_u.mutation.CreatedTasksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedTasksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedTasksTable,
+			Columns: []string{user.CreatedTasksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(task.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MembershipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -1147,12 +1870,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedProjectMembersIDs(); len(nodes) > 0 && !_u.mutation.ProjectMembersCleared() {
+	if nodes := _u.mutation.RemovedMembershipsIDs(); len(nodes) > 0 && !_u.mutation.MembershipsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -1163,12 +1886,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.ProjectMembersIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MembershipsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   user.ProjectMembersTable,
-			Columns: []string{user.ProjectMembersColumn},
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
@@ -1187,7 +1910,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -1200,7 +1923,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1216,7 +1939,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.CommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1232,7 +1955,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -1245,7 +1968,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1261,7 +1984,7 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Columns: []string{user.AttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1352,6 +2075,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(auditlog.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.GrantedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedGrantedSupportAccessGrantsIDs(); len(nodes) > 0 && !_u.mutation.GrantedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.GrantedSupportAccessGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.GrantedSupportAccessGrantsTable,
+			Columns: []string{user.GrantedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReceivedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReceivedSupportAccessGrantsIDs(); len(nodes) > 0 && !_u.mutation.ReceivedSupportAccessGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReceivedSupportAccessGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReceivedSupportAccessGrantsTable,
+			Columns: []string{user.ReceivedSupportAccessGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

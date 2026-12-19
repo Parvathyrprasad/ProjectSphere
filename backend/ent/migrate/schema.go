@@ -8,61 +8,16 @@ import (
 )
 
 var (
-	// AttachmentsColumns holds the columns for the "attachments" table.
-	AttachmentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "file_name", Type: field.TypeString},
-		{Name: "storage_path", Type: field.TypeString},
-		{Name: "content_type", Type: field.TypeString, Default: "application/octet-stream"},
-		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "task_id", Type: field.TypeUUID},
-		{Name: "tenant_id", Type: field.TypeUUID},
-		{Name: "uploaded_by", Type: field.TypeUUID},
-	}
-	// AttachmentsTable holds the schema information for the "attachments" table.
-	AttachmentsTable = &schema.Table{
-		Name:       "attachments",
-		Columns:    AttachmentsColumns,
-		PrimaryKey: []*schema.Column{AttachmentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "attachments_tasks_attachments",
-				Columns:    []*schema.Column{AttachmentsColumns[6]},
-				RefColumns: []*schema.Column{TasksColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-			{
-				Symbol:     "attachments_tenants_attachments",
-				Columns:    []*schema.Column{AttachmentsColumns[7]},
-				RefColumns: []*schema.Column{TenantsColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-			{
-				Symbol:     "attachments_users_attachments",
-				Columns:    []*schema.Column{AttachmentsColumns[8]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "attachment_tenant_id_task_id",
-				Unique:  false,
-				Columns: []*schema.Column{AttachmentsColumns[7], AttachmentsColumns[6]},
-			},
-		},
-	}
 	// AuditLogsColumns holds the columns for the "audit_logs" table.
 	AuditLogsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime},
 		{Name: "action", Type: field.TypeString},
 		{Name: "entity_type", Type: field.TypeString},
-		{Name: "entity_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "entity_id", Type: field.TypeString},
 		{Name: "metadata", Type: field.TypeJSON, Nullable: true},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "tenant_id", Type: field.TypeUUID},
-		{Name: "actor_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "actor_id", Type: field.TypeUUID},
 	}
 	// AuditLogsTable holds the schema information for the "audit_logs" table.
 	AuditLogsTable = &schema.Table{
@@ -74,84 +29,40 @@ var (
 				Symbol:     "audit_logs_tenants_audit_logs",
 				Columns:    []*schema.Column{AuditLogsColumns[6]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
-				OnDelete:   schema.NoAction,
+				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "audit_logs_users_audit_logs",
 				Columns:    []*schema.Column{AuditLogsColumns[7]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
+				OnDelete:   schema.NoAction,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "auditlog_tenant_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{AuditLogsColumns[6], AuditLogsColumns[5]},
+				Columns: []*schema.Column{AuditLogsColumns[6], AuditLogsColumns[1]},
 			},
 			{
-				Name:    "auditlog_tenant_id_entity_type_entity_id",
+				Name:    "auditlog_tenant_id_entity_type",
 				Unique:  false,
-				Columns: []*schema.Column{AuditLogsColumns[6], AuditLogsColumns[2], AuditLogsColumns[3]},
-			},
-		},
-	}
-	// CommentsColumns holds the columns for the "comments" table.
-	CommentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "body", Type: field.TypeString, Size: 2147483647},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "task_id", Type: field.TypeUUID},
-		{Name: "tenant_id", Type: field.TypeUUID},
-		{Name: "author_id", Type: field.TypeUUID},
-	}
-	// CommentsTable holds the schema information for the "comments" table.
-	CommentsTable = &schema.Table{
-		Name:       "comments",
-		Columns:    CommentsColumns,
-		PrimaryKey: []*schema.Column{CommentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "comments_tasks_comments",
-				Columns:    []*schema.Column{CommentsColumns[4]},
-				RefColumns: []*schema.Column{TasksColumns[0]},
-				OnDelete:   schema.NoAction,
+				Columns: []*schema.Column{AuditLogsColumns[6], AuditLogsColumns[3]},
 			},
 			{
-				Symbol:     "comments_tenants_comments",
-				Columns:    []*schema.Column{CommentsColumns[5]},
-				RefColumns: []*schema.Column{TenantsColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-			{
-				Symbol:     "comments_users_comments",
-				Columns:    []*schema.Column{CommentsColumns[6]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.NoAction,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "comment_tenant_id_task_id",
+				Name:    "auditlog_actor_id",
 				Unique:  false,
-				Columns: []*schema.Column{CommentsColumns[5], CommentsColumns[4]},
-			},
-			{
-				Name:    "comment_tenant_id_created_at",
-				Unique:  false,
-				Columns: []*schema.Column{CommentsColumns[5], CommentsColumns[2]},
+				Columns: []*schema.Column{AuditLogsColumns[7]},
 			},
 		},
 	}
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "type", Type: field.TypeString},
-		{Name: "title", Type: field.TypeString},
-		{Name: "message", Type: field.TypeString, Default: ""},
-		{Name: "is_read", Type: field.TypeBool, Default: false},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "title", Type: field.TypeString},
+		{Name: "message", Type: field.TypeString},
+		{Name: "is_read", Type: field.TypeBool, Default: false},
 		{Name: "tenant_id", Type: field.TypeUUID},
 		{Name: "user_id", Type: field.TypeUUID},
 	}
@@ -163,44 +74,43 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notifications_tenants_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[6]},
+				Columns:    []*schema.Column{NotificationsColumns[5]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "notifications_users_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[7]},
+				Columns:    []*schema.Column{NotificationsColumns[6]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "notification_tenant_id_user_id_is_read",
+				Name:    "notification_tenant_id_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[7], NotificationsColumns[4]},
+				Columns: []*schema.Column{NotificationsColumns[5], NotificationsColumns[6]},
 			},
 			{
-				Name:    "notification_tenant_id_created_at",
+				Name:    "notification_tenant_id_is_read",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[5]},
+				Columns: []*schema.Column{NotificationsColumns[5], NotificationsColumns[4]},
 			},
 		},
 	}
 	// ProjectsColumns holds the columns for the "projects" table.
 	ProjectsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "name", Type: field.TypeString},
-		{Name: "description", Type: field.TypeString, Nullable: true, Size: 2147483647, Default: ""},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"}, Default: "PLANNING"},
-		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH", "CRITICAL"}, Default: "MEDIUM"},
-		{Name: "start_date", Type: field.TypeTime, Nullable: true},
-		{Name: "due_date", Type: field.TypeTime, Nullable: true},
-		{Name: "manager_id", Type: field.TypeUUID, Nullable: true},
-		{Name: "created_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"PLANNED", "ACTIVE", "COMPLETED", "ON_HOLD"}, Default: "PLANNED"},
+		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH"}, Default: "MEDIUM"},
+		{Name: "start_date", Type: field.TypeTime, Nullable: true},
+		{Name: "end_date", Type: field.TypeTime, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "manager_id", Type: field.TypeUUID},
 	}
 	// ProjectsTable holds the schema information for the "projects" table.
 	ProjectsTable = &schema.Table{
@@ -210,8 +120,14 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "projects_tenants_projects",
-				Columns:    []*schema.Column{ProjectsColumns[11]},
+				Columns:    []*schema.Column{ProjectsColumns[9]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "projects_users_managed_projects",
+				Columns:    []*schema.Column{ProjectsColumns[10]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 		},
@@ -219,22 +135,28 @@ var (
 			{
 				Name:    "project_tenant_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectsColumns[11], ProjectsColumns[3]},
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[5]},
 			},
 			{
-				Name:    "project_tenant_id_due_date",
+				Name:    "project_tenant_id_priority",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectsColumns[11], ProjectsColumns[6]},
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[6]},
+			},
+			{
+				Name:    "project_tenant_id_manager_id",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectsColumns[9], ProjectsColumns[10]},
 			},
 		},
 	}
 	// ProjectMembersColumns holds the columns for the "project_members" table.
 	ProjectMembersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "tenant_id", Type: field.TypeUUID},
-		{Name: "role_in_project", Type: field.TypeString, Default: "MEMBER"},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "role_in_project", Type: field.TypeString, Default: "MEMBER"},
+		{Name: "joined_at", Type: field.TypeTime},
 		{Name: "project_id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
 		{Name: "user_id", Type: field.TypeUUID},
 	}
 	// ProjectMembersTable holds the schema information for the "project_members" table.
@@ -250,8 +172,14 @@ var (
 				OnDelete:   schema.NoAction,
 			},
 			{
-				Symbol:     "project_members_users_project_members",
+				Symbol:     "project_members_tenants_project_members",
 				Columns:    []*schema.Column{ProjectMembersColumns[5]},
+				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "project_members_users_memberships",
+				Columns:    []*schema.Column{ProjectMembersColumns[6]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -260,20 +188,20 @@ var (
 			{
 				Name:    "projectmember_tenant_id_project_id_user_id",
 				Unique:  true,
-				Columns: []*schema.Column{ProjectMembersColumns[1], ProjectMembersColumns[4], ProjectMembersColumns[5]},
+				Columns: []*schema.Column{ProjectMembersColumns[5], ProjectMembersColumns[4], ProjectMembersColumns[6]},
 			},
 		},
 	}
 	// SupportAccessGrantsColumns holds the columns for the "support_access_grants" table.
 	SupportAccessGrantsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "granted_by", Type: field.TypeUUID},
-		{Name: "granted_to", Type: field.TypeUUID},
-		{Name: "reason", Type: field.TypeString, Size: 2147483647},
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "reason", Type: field.TypeString},
 		{Name: "expires_at", Type: field.TypeTime},
 		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "granted_by", Type: field.TypeUUID},
+		{Name: "granted_to", Type: field.TypeUUID},
 	}
 	// SupportAccessGrantsTable holds the schema information for the "support_access_grants" table.
 	SupportAccessGrantsTable = &schema.Table{
@@ -283,8 +211,20 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "support_access_grants_tenants_support_access_grants",
-				Columns:    []*schema.Column{SupportAccessGrantsColumns[7]},
+				Columns:    []*schema.Column{SupportAccessGrantsColumns[5]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "support_access_grants_users_granted_support_access_grants",
+				Columns:    []*schema.Column{SupportAccessGrantsColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "support_access_grants_users_received_support_access_grants",
+				Columns:    []*schema.Column{SupportAccessGrantsColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 		},
@@ -292,24 +232,34 @@ var (
 			{
 				Name:    "supportaccessgrant_tenant_id_granted_to_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{SupportAccessGrantsColumns[7], SupportAccessGrantsColumns[2], SupportAccessGrantsColumns[4]},
+				Columns: []*schema.Column{SupportAccessGrantsColumns[5], SupportAccessGrantsColumns[7], SupportAccessGrantsColumns[2]},
+			},
+			{
+				Name:    "supportaccessgrant_tenant_id_granted_by",
+				Unique:  false,
+				Columns: []*schema.Column{SupportAccessGrantsColumns[5], SupportAccessGrantsColumns[6]},
+			},
+			{
+				Name:    "supportaccessgrant_tenant_id_revoked_at",
+				Unique:  false,
+				Columns: []*schema.Column{SupportAccessGrantsColumns[5], SupportAccessGrantsColumns[3]},
 			},
 		},
 	}
 	// TasksColumns holds the columns for the "tasks" table.
 	TasksColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "title", Type: field.TypeString},
-		{Name: "description", Type: field.TypeString, Nullable: true, Size: 2147483647, Default: ""},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"}, Default: "TODO"},
-		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH", "CRITICAL"}, Default: "MEDIUM"},
-		{Name: "assignee_id", Type: field.TypeUUID, Nullable: true},
-		{Name: "created_by", Type: field.TypeUUID, Nullable: true},
-		{Name: "due_date", Type: field.TypeTime, Nullable: true},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "title", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"TODO", "IN_PROGRESS", "REVIEW", "DONE"}, Default: "TODO"},
+		{Name: "priority", Type: field.TypeEnum, Enums: []string{"LOW", "MEDIUM", "HIGH"}, Default: "MEDIUM"},
+		{Name: "due_date", Type: field.TypeTime, Nullable: true},
 		{Name: "project_id", Type: field.TypeUUID},
 		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "assignee_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_by_id", Type: field.TypeUUID},
 	}
 	// TasksTable holds the schema information for the "tasks" table.
 	TasksTable = &schema.Table{
@@ -319,14 +269,26 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "tasks_projects_tasks",
-				Columns:    []*schema.Column{TasksColumns[10]},
+				Columns:    []*schema.Column{TasksColumns[8]},
 				RefColumns: []*schema.Column{ProjectsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "tasks_tenants_tasks",
-				Columns:    []*schema.Column{TasksColumns[11]},
+				Columns:    []*schema.Column{TasksColumns[9]},
 				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "tasks_users_assigned_tasks",
+				Columns:    []*schema.Column{TasksColumns[10]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "tasks_users_created_tasks",
+				Columns:    []*schema.Column{TasksColumns[11]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 		},
@@ -334,52 +296,160 @@ var (
 			{
 				Name:    "task_tenant_id_project_id",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[11], TasksColumns[10]},
-			},
-			{
-				Name:    "task_tenant_id_assignee_id",
-				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[11], TasksColumns[5]},
+				Columns: []*schema.Column{TasksColumns[9], TasksColumns[8]},
 			},
 			{
 				Name:    "task_tenant_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[11], TasksColumns[3]},
+				Columns: []*schema.Column{TasksColumns[9], TasksColumns[5]},
+			},
+			{
+				Name:    "task_tenant_id_assignee_id",
+				Unique:  false,
+				Columns: []*schema.Column{TasksColumns[9], TasksColumns[10]},
 			},
 			{
 				Name:    "task_tenant_id_due_date",
 				Unique:  false,
-				Columns: []*schema.Column{TasksColumns[11], TasksColumns[7]},
+				Columns: []*schema.Column{TasksColumns[9], TasksColumns[7]},
+			},
+		},
+	}
+	// TaskAttachmentsColumns holds the columns for the "task_attachments" table.
+	TaskAttachmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "file_name", Type: field.TypeString},
+		{Name: "storage_path", Type: field.TypeString},
+		{Name: "mime_type", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "task_id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "uploaded_by_id", Type: field.TypeUUID},
+	}
+	// TaskAttachmentsTable holds the schema information for the "task_attachments" table.
+	TaskAttachmentsTable = &schema.Table{
+		Name:       "task_attachments",
+		Columns:    TaskAttachmentsColumns,
+		PrimaryKey: []*schema.Column{TaskAttachmentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "task_attachments_tasks_attachments",
+				Columns:    []*schema.Column{TaskAttachmentsColumns[6]},
+				RefColumns: []*schema.Column{TasksColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "task_attachments_tenants_task_attachments",
+				Columns:    []*schema.Column{TaskAttachmentsColumns[7]},
+				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "task_attachments_users_attachments",
+				Columns:    []*schema.Column{TaskAttachmentsColumns[8]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "taskattachment_tenant_id_task_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskAttachmentsColumns[7], TaskAttachmentsColumns[6]},
+			},
+			{
+				Name:    "taskattachment_tenant_id_uploaded_by_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskAttachmentsColumns[7], TaskAttachmentsColumns[8]},
+			},
+		},
+	}
+	// TaskCommentsColumns holds the columns for the "task_comments" table.
+	TaskCommentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "body", Type: field.TypeString},
+		{Name: "task_id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "author_id", Type: field.TypeUUID},
+	}
+	// TaskCommentsTable holds the schema information for the "task_comments" table.
+	TaskCommentsTable = &schema.Table{
+		Name:       "task_comments",
+		Columns:    TaskCommentsColumns,
+		PrimaryKey: []*schema.Column{TaskCommentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "task_comments_tasks_comments",
+				Columns:    []*schema.Column{TaskCommentsColumns[3]},
+				RefColumns: []*schema.Column{TasksColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "task_comments_tenants_task_comments",
+				Columns:    []*schema.Column{TaskCommentsColumns[4]},
+				RefColumns: []*schema.Column{TenantsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "task_comments_users_comments",
+				Columns:    []*schema.Column{TaskCommentsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "taskcomment_tenant_id_task_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskCommentsColumns[4], TaskCommentsColumns[3]},
+			},
+			{
+				Name:    "taskcomment_tenant_id_author_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskCommentsColumns[4], TaskCommentsColumns[5]},
+			},
+			{
+				Name:    "taskcomment_tenant_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{TaskCommentsColumns[4], TaskCommentsColumns[1]},
 			},
 		},
 	}
 	// TenantsColumns holds the columns for the "tenants" table.
 	TenantsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "name", Type: field.TypeString},
-		{Name: "slug", Type: field.TypeString, Unique: true},
-		{Name: "contact_email", Type: field.TypeString, Nullable: true},
-		{Name: "contact_phone", Type: field.TypeString, Nullable: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"ACTIVE", "INACTIVE"}, Default: "ACTIVE"},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString},
+		{Name: "slug", Type: field.TypeString, Unique: true},
+		{Name: "contact_email", Type: field.TypeString},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"ACTIVE", "INACTIVE"}, Default: "ACTIVE"},
 	}
 	// TenantsTable holds the schema information for the "tenants" table.
 	TenantsTable = &schema.Table{
 		Name:       "tenants",
 		Columns:    TenantsColumns,
 		PrimaryKey: []*schema.Column{TenantsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tenant_status",
+				Unique:  false,
+				Columns: []*schema.Column{TenantsColumns[6]},
+			},
+		},
 	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Unique: true},
-		{Name: "email", Type: field.TypeString, Unique: true},
-		{Name: "password_hash", Type: field.TypeString},
-		{Name: "full_name", Type: field.TypeString},
-		{Name: "role", Type: field.TypeEnum, Enums: []string{"SUPER_ADMIN", "ORG_ADMIN", "PROJECT_MANAGER", "TEAM_MEMBER"}},
-		{Name: "is_active", Type: field.TypeBool, Default: true},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "full_name", Type: field.TypeString},
+		{Name: "email", Type: field.TypeString, Unique: true},
+		{Name: "password_hash", Type: field.TypeString},
+		{Name: "role", Type: field.TypeEnum, Enums: []string{"SUPER_ADMIN", "ORG_ADMIN", "PROJECT_MANAGER", "TEAM_MEMBER"}},
+		{Name: "is_active", Type: field.TypeBool, Default: true},
 		{Name: "tenant_id", Type: field.TypeUUID, Nullable: true},
 	}
 	// UsersTable holds the schema information for the "users" table.
@@ -397,48 +467,54 @@ var (
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "user_tenant_id_email",
-				Unique:  true,
-				Columns: []*schema.Column{UsersColumns[8], UsersColumns[1]},
-			},
-			{
 				Name:    "user_tenant_id_role",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[8], UsersColumns[4]},
+				Columns: []*schema.Column{UsersColumns[8], UsersColumns[6]},
+			},
+			{
+				Name:    "user_tenant_id_is_active",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[8], UsersColumns[7]},
 			},
 		},
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
-		AttachmentsTable,
 		AuditLogsTable,
-		CommentsTable,
 		NotificationsTable,
 		ProjectsTable,
 		ProjectMembersTable,
 		SupportAccessGrantsTable,
 		TasksTable,
+		TaskAttachmentsTable,
+		TaskCommentsTable,
 		TenantsTable,
 		UsersTable,
 	}
 )
 
 func init() {
-	AttachmentsTable.ForeignKeys[0].RefTable = TasksTable
-	AttachmentsTable.ForeignKeys[1].RefTable = TenantsTable
-	AttachmentsTable.ForeignKeys[2].RefTable = UsersTable
 	AuditLogsTable.ForeignKeys[0].RefTable = TenantsTable
 	AuditLogsTable.ForeignKeys[1].RefTable = UsersTable
-	CommentsTable.ForeignKeys[0].RefTable = TasksTable
-	CommentsTable.ForeignKeys[1].RefTable = TenantsTable
-	CommentsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[0].RefTable = TenantsTable
 	NotificationsTable.ForeignKeys[1].RefTable = UsersTable
 	ProjectsTable.ForeignKeys[0].RefTable = TenantsTable
+	ProjectsTable.ForeignKeys[1].RefTable = UsersTable
 	ProjectMembersTable.ForeignKeys[0].RefTable = ProjectsTable
-	ProjectMembersTable.ForeignKeys[1].RefTable = UsersTable
+	ProjectMembersTable.ForeignKeys[1].RefTable = TenantsTable
+	ProjectMembersTable.ForeignKeys[2].RefTable = UsersTable
 	SupportAccessGrantsTable.ForeignKeys[0].RefTable = TenantsTable
+	SupportAccessGrantsTable.ForeignKeys[1].RefTable = UsersTable
+	SupportAccessGrantsTable.ForeignKeys[2].RefTable = UsersTable
 	TasksTable.ForeignKeys[0].RefTable = ProjectsTable
 	TasksTable.ForeignKeys[1].RefTable = TenantsTable
+	TasksTable.ForeignKeys[2].RefTable = UsersTable
+	TasksTable.ForeignKeys[3].RefTable = UsersTable
+	TaskAttachmentsTable.ForeignKeys[0].RefTable = TasksTable
+	TaskAttachmentsTable.ForeignKeys[1].RefTable = TenantsTable
+	TaskAttachmentsTable.ForeignKeys[2].RefTable = UsersTable
+	TaskCommentsTable.ForeignKeys[0].RefTable = TasksTable
+	TaskCommentsTable.ForeignKeys[1].RefTable = TenantsTable
+	TaskCommentsTable.ForeignKeys[2].RefTable = UsersTable
 	UsersTable.ForeignKeys[0].RefTable = TenantsTable
 }

@@ -15,16 +15,19 @@ import (
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // SupportAccessGrantQuery is the builder for querying SupportAccessGrant entities.
 type SupportAccessGrantQuery struct {
 	config
-	ctx        *QueryContext
-	order      []supportaccessgrant.OrderOption
-	inters     []Interceptor
-	predicates []predicate.SupportAccessGrant
-	withTenant *TenantQuery
+	ctx               *QueryContext
+	order             []supportaccessgrant.OrderOption
+	inters            []Interceptor
+	predicates        []predicate.SupportAccessGrant
+	withTenant        *TenantQuery
+	withGrantingUser  *UserQuery
+	withReceivingUser *UserQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -76,6 +79,50 @@ func (_q *SupportAccessGrantQuery) QueryTenant() *TenantQuery {
 			sqlgraph.From(supportaccessgrant.Table, supportaccessgrant.FieldID, selector),
 			sqlgraph.To(tenant.Table, tenant.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, supportaccessgrant.TenantTable, supportaccessgrant.TenantColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryGrantingUser chains the current query on the "granting_user" edge.
+func (_q *SupportAccessGrantQuery) QueryGrantingUser() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(supportaccessgrant.Table, supportaccessgrant.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, supportaccessgrant.GrantingUserTable, supportaccessgrant.GrantingUserColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryReceivingUser chains the current query on the "receiving_user" edge.
+func (_q *SupportAccessGrantQuery) QueryReceivingUser() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(supportaccessgrant.Table, supportaccessgrant.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, supportaccessgrant.ReceivingUserTable, supportaccessgrant.ReceivingUserColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -270,12 +317,14 @@ func (_q *SupportAccessGrantQuery) Clone() *SupportAccessGrantQuery {
 		return nil
 	}
 	return &SupportAccessGrantQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]supportaccessgrant.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.SupportAccessGrant{}, _q.predicates...),
-		withTenant: _q.withTenant.Clone(),
+		config:            _q.config,
+		ctx:               _q.ctx.Clone(),
+		order:             append([]supportaccessgrant.OrderOption{}, _q.order...),
+		inters:            append([]Interceptor{}, _q.inters...),
+		predicates:        append([]predicate.SupportAccessGrant{}, _q.predicates...),
+		withTenant:        _q.withTenant.Clone(),
+		withGrantingUser:  _q.withGrantingUser.Clone(),
+		withReceivingUser: _q.withReceivingUser.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -290,6 +339,28 @@ func (_q *SupportAccessGrantQuery) WithTenant(opts ...func(*TenantQuery)) *Suppo
 		opt(query)
 	}
 	_q.withTenant = query
+	return _q
+}
+
+// WithGrantingUser tells the query-builder to eager-load the nodes that are connected to
+// the "granting_user" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SupportAccessGrantQuery) WithGrantingUser(opts ...func(*UserQuery)) *SupportAccessGrantQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withGrantingUser = query
+	return _q
+}
+
+// WithReceivingUser tells the query-builder to eager-load the nodes that are connected to
+// the "receiving_user" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SupportAccessGrantQuery) WithReceivingUser(opts ...func(*UserQuery)) *SupportAccessGrantQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReceivingUser = query
 	return _q
 }
 
@@ -371,8 +442,10 @@ func (_q *SupportAccessGrantQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	var (
 		nodes       = []*SupportAccessGrant{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [3]bool{
 			_q.withTenant != nil,
+			_q.withGrantingUser != nil,
+			_q.withReceivingUser != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -396,6 +469,18 @@ func (_q *SupportAccessGrantQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	if query := _q.withTenant; query != nil {
 		if err := _q.loadTenant(ctx, query, nodes, nil,
 			func(n *SupportAccessGrant, e *Tenant) { n.Edges.Tenant = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withGrantingUser; query != nil {
+		if err := _q.loadGrantingUser(ctx, query, nodes, nil,
+			func(n *SupportAccessGrant, e *User) { n.Edges.GrantingUser = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReceivingUser; query != nil {
+		if err := _q.loadReceivingUser(ctx, query, nodes, nil,
+			func(n *SupportAccessGrant, e *User) { n.Edges.ReceivingUser = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -431,6 +516,64 @@ func (_q *SupportAccessGrantQuery) loadTenant(ctx context.Context, query *Tenant
 	}
 	return nil
 }
+func (_q *SupportAccessGrantQuery) loadGrantingUser(ctx context.Context, query *UserQuery, nodes []*SupportAccessGrant, init func(*SupportAccessGrant), assign func(*SupportAccessGrant, *User)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*SupportAccessGrant)
+	for i := range nodes {
+		fk := nodes[i].GrantedBy
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "granted_by" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *SupportAccessGrantQuery) loadReceivingUser(ctx context.Context, query *UserQuery, nodes []*SupportAccessGrant, init func(*SupportAccessGrant), assign func(*SupportAccessGrant, *User)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*SupportAccessGrant)
+	for i := range nodes {
+		fk := nodes[i].GrantedTo
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "granted_to" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *SupportAccessGrantQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -459,6 +602,12 @@ func (_q *SupportAccessGrantQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withTenant != nil {
 			_spec.Node.AddColumnOnce(supportaccessgrant.FieldTenantID)
+		}
+		if _q.withGrantingUser != nil {
+			_spec.Node.AddColumnOnce(supportaccessgrant.FieldGrantedBy)
+		}
+		if _q.withReceivingUser != nil {
+			_spec.Node.AddColumnOnce(supportaccessgrant.FieldGrantedTo)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

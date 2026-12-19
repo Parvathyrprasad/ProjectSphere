@@ -11,13 +11,14 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
 	"github.com/projectsphere/backend/ent/auditlog"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/notification"
 	"github.com/projectsphere/backend/ent/project"
+	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
@@ -27,60 +28,6 @@ type TenantCreate struct {
 	config
 	mutation *TenantMutation
 	hooks    []Hook
-}
-
-// SetName sets the "name" field.
-func (_c *TenantCreate) SetName(v string) *TenantCreate {
-	_c.mutation.SetName(v)
-	return _c
-}
-
-// SetSlug sets the "slug" field.
-func (_c *TenantCreate) SetSlug(v string) *TenantCreate {
-	_c.mutation.SetSlug(v)
-	return _c
-}
-
-// SetContactEmail sets the "contact_email" field.
-func (_c *TenantCreate) SetContactEmail(v string) *TenantCreate {
-	_c.mutation.SetContactEmail(v)
-	return _c
-}
-
-// SetNillableContactEmail sets the "contact_email" field if the given value is not nil.
-func (_c *TenantCreate) SetNillableContactEmail(v *string) *TenantCreate {
-	if v != nil {
-		_c.SetContactEmail(*v)
-	}
-	return _c
-}
-
-// SetContactPhone sets the "contact_phone" field.
-func (_c *TenantCreate) SetContactPhone(v string) *TenantCreate {
-	_c.mutation.SetContactPhone(v)
-	return _c
-}
-
-// SetNillableContactPhone sets the "contact_phone" field if the given value is not nil.
-func (_c *TenantCreate) SetNillableContactPhone(v *string) *TenantCreate {
-	if v != nil {
-		_c.SetContactPhone(*v)
-	}
-	return _c
-}
-
-// SetStatus sets the "status" field.
-func (_c *TenantCreate) SetStatus(v tenant.Status) *TenantCreate {
-	_c.mutation.SetStatus(v)
-	return _c
-}
-
-// SetNillableStatus sets the "status" field if the given value is not nil.
-func (_c *TenantCreate) SetNillableStatus(v *tenant.Status) *TenantCreate {
-	if v != nil {
-		_c.SetStatus(*v)
-	}
-	return _c
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -107,6 +54,38 @@ func (_c *TenantCreate) SetUpdatedAt(v time.Time) *TenantCreate {
 func (_c *TenantCreate) SetNillableUpdatedAt(v *time.Time) *TenantCreate {
 	if v != nil {
 		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
+// SetName sets the "name" field.
+func (_c *TenantCreate) SetName(v string) *TenantCreate {
+	_c.mutation.SetName(v)
+	return _c
+}
+
+// SetSlug sets the "slug" field.
+func (_c *TenantCreate) SetSlug(v string) *TenantCreate {
+	_c.mutation.SetSlug(v)
+	return _c
+}
+
+// SetContactEmail sets the "contact_email" field.
+func (_c *TenantCreate) SetContactEmail(v string) *TenantCreate {
+	_c.mutation.SetContactEmail(v)
+	return _c
+}
+
+// SetStatus sets the "status" field.
+func (_c *TenantCreate) SetStatus(v tenant.Status) *TenantCreate {
+	_c.mutation.SetStatus(v)
+	return _c
+}
+
+// SetNillableStatus sets the "status" field if the given value is not nil.
+func (_c *TenantCreate) SetNillableStatus(v *tenant.Status) *TenantCreate {
+	if v != nil {
+		_c.SetStatus(*v)
 	}
 	return _c
 }
@@ -155,6 +134,21 @@ func (_c *TenantCreate) AddProjects(v ...*Project) *TenantCreate {
 	return _c.AddProjectIDs(ids...)
 }
 
+// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
+func (_c *TenantCreate) AddProjectMemberIDs(ids ...uuid.UUID) *TenantCreate {
+	_c.mutation.AddProjectMemberIDs(ids...)
+	return _c
+}
+
+// AddProjectMembers adds the "project_members" edges to the ProjectMember entity.
+func (_c *TenantCreate) AddProjectMembers(v ...*ProjectMember) *TenantCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddProjectMemberIDs(ids...)
+}
+
 // AddTaskIDs adds the "tasks" edge to the Task entity by IDs.
 func (_c *TenantCreate) AddTaskIDs(ids ...uuid.UUID) *TenantCreate {
 	_c.mutation.AddTaskIDs(ids...)
@@ -170,34 +164,34 @@ func (_c *TenantCreate) AddTasks(v ...*Task) *TenantCreate {
 	return _c.AddTaskIDs(ids...)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
-func (_c *TenantCreate) AddCommentIDs(ids ...uuid.UUID) *TenantCreate {
-	_c.mutation.AddCommentIDs(ids...)
+// AddTaskCommentIDs adds the "task_comments" edge to the TaskComment entity by IDs.
+func (_c *TenantCreate) AddTaskCommentIDs(ids ...uuid.UUID) *TenantCreate {
+	_c.mutation.AddTaskCommentIDs(ids...)
 	return _c
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_c *TenantCreate) AddComments(v ...*Comment) *TenantCreate {
+// AddTaskComments adds the "task_comments" edges to the TaskComment entity.
+func (_c *TenantCreate) AddTaskComments(v ...*TaskComment) *TenantCreate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _c.AddCommentIDs(ids...)
+	return _c.AddTaskCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
-func (_c *TenantCreate) AddAttachmentIDs(ids ...uuid.UUID) *TenantCreate {
-	_c.mutation.AddAttachmentIDs(ids...)
+// AddTaskAttachmentIDs adds the "task_attachments" edge to the TaskAttachment entity by IDs.
+func (_c *TenantCreate) AddTaskAttachmentIDs(ids ...uuid.UUID) *TenantCreate {
+	_c.mutation.AddTaskAttachmentIDs(ids...)
 	return _c
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_c *TenantCreate) AddAttachments(v ...*Attachment) *TenantCreate {
+// AddTaskAttachments adds the "task_attachments" edges to the TaskAttachment entity.
+func (_c *TenantCreate) AddTaskAttachments(v ...*TaskAttachment) *TenantCreate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _c.AddAttachmentIDs(ids...)
+	return _c.AddTaskAttachmentIDs(ids...)
 }
 
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
@@ -280,10 +274,6 @@ func (_c *TenantCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *TenantCreate) defaults() {
-	if _, ok := _c.mutation.Status(); !ok {
-		v := tenant.DefaultStatus
-		_c.mutation.SetStatus(v)
-	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := tenant.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -291,6 +281,10 @@ func (_c *TenantCreate) defaults() {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		v := tenant.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
+	}
+	if _, ok := _c.mutation.Status(); !ok {
+		v := tenant.DefaultStatus
+		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := tenant.DefaultID()
@@ -300,6 +294,12 @@ func (_c *TenantCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *TenantCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Tenant.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Tenant.updated_at"`)}
+	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Tenant.name"`)}
 	}
@@ -316,6 +316,14 @@ func (_c *TenantCreate) check() error {
 			return &ValidationError{Name: "slug", err: fmt.Errorf(`ent: validator failed for field "Tenant.slug": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.ContactEmail(); !ok {
+		return &ValidationError{Name: "contact_email", err: errors.New(`ent: missing required field "Tenant.contact_email"`)}
+	}
+	if v, ok := _c.mutation.ContactEmail(); ok {
+		if err := tenant.ContactEmailValidator(v); err != nil {
+			return &ValidationError{Name: "contact_email", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_email": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Tenant.status"`)}
 	}
@@ -323,12 +331,6 @@ func (_c *TenantCreate) check() error {
 		if err := tenant.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Tenant.status": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Tenant.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Tenant.updated_at"`)}
 	}
 	return nil
 }
@@ -365,6 +367,14 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(tenant.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(tenant.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -375,23 +385,11 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 	}
 	if value, ok := _c.mutation.ContactEmail(); ok {
 		_spec.SetField(tenant.FieldContactEmail, field.TypeString, value)
-		_node.ContactEmail = &value
-	}
-	if value, ok := _c.mutation.ContactPhone(); ok {
-		_spec.SetField(tenant.FieldContactPhone, field.TypeString, value)
-		_node.ContactPhone = &value
+		_node.ContactEmail = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(tenant.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(tenant.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
 	}
 	if nodes := _c.mutation.UsersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -425,6 +423,22 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.ProjectMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.TasksIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -441,15 +455,15 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.CommentsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.TaskCommentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -457,15 +471,15 @@ func (_c *TenantCreate) createSpec() (*Tenant, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.AttachmentsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.TaskAttachmentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

@@ -31,6 +31,10 @@ const (
 	FieldCreatedAt = "created_at"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
 	EdgeTenant = "tenant"
+	// EdgeGrantingUser holds the string denoting the granting_user edge name in mutations.
+	EdgeGrantingUser = "granting_user"
+	// EdgeReceivingUser holds the string denoting the receiving_user edge name in mutations.
+	EdgeReceivingUser = "receiving_user"
 	// Table holds the table name of the supportaccessgrant in the database.
 	Table = "support_access_grants"
 	// TenantTable is the table that holds the tenant relation/edge.
@@ -40,6 +44,20 @@ const (
 	TenantInverseTable = "tenants"
 	// TenantColumn is the table column denoting the tenant relation/edge.
 	TenantColumn = "tenant_id"
+	// GrantingUserTable is the table that holds the granting_user relation/edge.
+	GrantingUserTable = "support_access_grants"
+	// GrantingUserInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	GrantingUserInverseTable = "users"
+	// GrantingUserColumn is the table column denoting the granting_user relation/edge.
+	GrantingUserColumn = "granted_by"
+	// ReceivingUserTable is the table that holds the receiving_user relation/edge.
+	ReceivingUserTable = "support_access_grants"
+	// ReceivingUserInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	ReceivingUserInverseTable = "users"
+	// ReceivingUserColumn is the table column denoting the receiving_user relation/edge.
+	ReceivingUserColumn = "granted_to"
 )
 
 // Columns holds all SQL columns for supportaccessgrant fields.
@@ -122,10 +140,38 @@ func ByTenantField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newTenantStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByGrantingUserField orders the results by granting_user field.
+func ByGrantingUserField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newGrantingUserStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByReceivingUserField orders the results by receiving_user field.
+func ByReceivingUserField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReceivingUserStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newTenantStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TenantInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, TenantTable, TenantColumn),
+	)
+}
+func newGrantingUserStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(GrantingUserInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, GrantingUserTable, GrantingUserColumn),
+	)
+}
+func newReceivingUserStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReceivingUserInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReceivingUserTable, ReceivingUserColumn),
 	)
 }

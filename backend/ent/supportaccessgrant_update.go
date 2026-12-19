@@ -15,6 +15,7 @@ import (
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // SupportAccessGrantUpdate is the builder for updating SupportAccessGrant entities.
@@ -125,6 +126,28 @@ func (_u *SupportAccessGrantUpdate) SetTenant(v *Tenant) *SupportAccessGrantUpda
 	return _u.SetTenantID(v.ID)
 }
 
+// SetGrantingUserID sets the "granting_user" edge to the User entity by ID.
+func (_u *SupportAccessGrantUpdate) SetGrantingUserID(id uuid.UUID) *SupportAccessGrantUpdate {
+	_u.mutation.SetGrantingUserID(id)
+	return _u
+}
+
+// SetGrantingUser sets the "granting_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdate) SetGrantingUser(v *User) *SupportAccessGrantUpdate {
+	return _u.SetGrantingUserID(v.ID)
+}
+
+// SetReceivingUserID sets the "receiving_user" edge to the User entity by ID.
+func (_u *SupportAccessGrantUpdate) SetReceivingUserID(id uuid.UUID) *SupportAccessGrantUpdate {
+	_u.mutation.SetReceivingUserID(id)
+	return _u
+}
+
+// SetReceivingUser sets the "receiving_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdate) SetReceivingUser(v *User) *SupportAccessGrantUpdate {
+	return _u.SetReceivingUserID(v.ID)
+}
+
 // Mutation returns the SupportAccessGrantMutation object of the builder.
 func (_u *SupportAccessGrantUpdate) Mutation() *SupportAccessGrantMutation {
 	return _u.mutation
@@ -133,6 +156,18 @@ func (_u *SupportAccessGrantUpdate) Mutation() *SupportAccessGrantMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *SupportAccessGrantUpdate) ClearTenant() *SupportAccessGrantUpdate {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearGrantingUser clears the "granting_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdate) ClearGrantingUser() *SupportAccessGrantUpdate {
+	_u.mutation.ClearGrantingUser()
+	return _u
+}
+
+// ClearReceivingUser clears the "receiving_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdate) ClearReceivingUser() *SupportAccessGrantUpdate {
+	_u.mutation.ClearReceivingUser()
 	return _u
 }
 
@@ -173,6 +208,12 @@ func (_u *SupportAccessGrantUpdate) check() error {
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.tenant"`)
 	}
+	if _u.mutation.GrantingUserCleared() && len(_u.mutation.GrantingUserIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.granting_user"`)
+	}
+	if _u.mutation.ReceivingUserCleared() && len(_u.mutation.ReceivingUserIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.receiving_user"`)
+	}
 	return nil
 }
 
@@ -187,12 +228,6 @@ func (_u *SupportAccessGrantUpdate) sqlSave(ctx context.Context) (_node int, err
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.GrantedBy(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedBy, field.TypeUUID, value)
-	}
-	if value, ok := _u.mutation.GrantedTo(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedTo, field.TypeUUID, value)
 	}
 	if value, ok := _u.mutation.Reason(); ok {
 		_spec.SetField(supportaccessgrant.FieldReason, field.TypeString, value)
@@ -228,6 +263,64 @@ func (_u *SupportAccessGrantUpdate) sqlSave(ctx context.Context) (_node int, err
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.GrantingUserCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.GrantingUserTable,
+			Columns: []string{supportaccessgrant.GrantingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.GrantingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.GrantingUserTable,
+			Columns: []string{supportaccessgrant.GrantingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReceivingUserCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.ReceivingUserTable,
+			Columns: []string{supportaccessgrant.ReceivingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReceivingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.ReceivingUserTable,
+			Columns: []string{supportaccessgrant.ReceivingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -350,6 +443,28 @@ func (_u *SupportAccessGrantUpdateOne) SetTenant(v *Tenant) *SupportAccessGrantU
 	return _u.SetTenantID(v.ID)
 }
 
+// SetGrantingUserID sets the "granting_user" edge to the User entity by ID.
+func (_u *SupportAccessGrantUpdateOne) SetGrantingUserID(id uuid.UUID) *SupportAccessGrantUpdateOne {
+	_u.mutation.SetGrantingUserID(id)
+	return _u
+}
+
+// SetGrantingUser sets the "granting_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdateOne) SetGrantingUser(v *User) *SupportAccessGrantUpdateOne {
+	return _u.SetGrantingUserID(v.ID)
+}
+
+// SetReceivingUserID sets the "receiving_user" edge to the User entity by ID.
+func (_u *SupportAccessGrantUpdateOne) SetReceivingUserID(id uuid.UUID) *SupportAccessGrantUpdateOne {
+	_u.mutation.SetReceivingUserID(id)
+	return _u
+}
+
+// SetReceivingUser sets the "receiving_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdateOne) SetReceivingUser(v *User) *SupportAccessGrantUpdateOne {
+	return _u.SetReceivingUserID(v.ID)
+}
+
 // Mutation returns the SupportAccessGrantMutation object of the builder.
 func (_u *SupportAccessGrantUpdateOne) Mutation() *SupportAccessGrantMutation {
 	return _u.mutation
@@ -358,6 +473,18 @@ func (_u *SupportAccessGrantUpdateOne) Mutation() *SupportAccessGrantMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *SupportAccessGrantUpdateOne) ClearTenant() *SupportAccessGrantUpdateOne {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearGrantingUser clears the "granting_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdateOne) ClearGrantingUser() *SupportAccessGrantUpdateOne {
+	_u.mutation.ClearGrantingUser()
+	return _u
+}
+
+// ClearReceivingUser clears the "receiving_user" edge to the User entity.
+func (_u *SupportAccessGrantUpdateOne) ClearReceivingUser() *SupportAccessGrantUpdateOne {
+	_u.mutation.ClearReceivingUser()
 	return _u
 }
 
@@ -411,6 +538,12 @@ func (_u *SupportAccessGrantUpdateOne) check() error {
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.tenant"`)
 	}
+	if _u.mutation.GrantingUserCleared() && len(_u.mutation.GrantingUserIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.granting_user"`)
+	}
+	if _u.mutation.ReceivingUserCleared() && len(_u.mutation.ReceivingUserIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SupportAccessGrant.receiving_user"`)
+	}
 	return nil
 }
 
@@ -442,12 +575,6 @@ func (_u *SupportAccessGrantUpdateOne) sqlSave(ctx context.Context) (_node *Supp
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.GrantedBy(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedBy, field.TypeUUID, value)
-	}
-	if value, ok := _u.mutation.GrantedTo(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedTo, field.TypeUUID, value)
 	}
 	if value, ok := _u.mutation.Reason(); ok {
 		_spec.SetField(supportaccessgrant.FieldReason, field.TypeString, value)
@@ -483,6 +610,64 @@ func (_u *SupportAccessGrantUpdateOne) sqlSave(ctx context.Context) (_node *Supp
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.GrantingUserCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.GrantingUserTable,
+			Columns: []string{supportaccessgrant.GrantingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.GrantingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.GrantingUserTable,
+			Columns: []string{supportaccessgrant.GrantingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReceivingUserCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.ReceivingUserTable,
+			Columns: []string{supportaccessgrant.ReceivingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReceivingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.ReceivingUserTable,
+			Columns: []string{supportaccessgrant.ReceivingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

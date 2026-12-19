@@ -12,15 +12,15 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
 	"github.com/projectsphere/backend/ent/auditlog"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/notification"
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
@@ -34,922 +34,17 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAttachment         = "Attachment"
 	TypeAuditLog           = "AuditLog"
-	TypeComment            = "Comment"
 	TypeNotification       = "Notification"
 	TypeProject            = "Project"
 	TypeProjectMember      = "ProjectMember"
 	TypeSupportAccessGrant = "SupportAccessGrant"
 	TypeTask               = "Task"
+	TypeTaskAttachment     = "TaskAttachment"
+	TypeTaskComment        = "TaskComment"
 	TypeTenant             = "Tenant"
 	TypeUser               = "User"
 )
-
-// AttachmentMutation represents an operation that mutates the Attachment nodes in the graph.
-type AttachmentMutation struct {
-	config
-	op              Op
-	typ             string
-	id              *uuid.UUID
-	file_name       *string
-	storage_path    *string
-	content_type    *string
-	size_bytes      *int64
-	addsize_bytes   *int64
-	created_at      *time.Time
-	clearedFields   map[string]struct{}
-	tenant          *uuid.UUID
-	clearedtenant   bool
-	task            *uuid.UUID
-	clearedtask     bool
-	uploader        *uuid.UUID
-	cleareduploader bool
-	done            bool
-	oldValue        func(context.Context) (*Attachment, error)
-	predicates      []predicate.Attachment
-}
-
-var _ ent.Mutation = (*AttachmentMutation)(nil)
-
-// attachmentOption allows management of the mutation configuration using functional options.
-type attachmentOption func(*AttachmentMutation)
-
-// newAttachmentMutation creates new mutation for the Attachment entity.
-func newAttachmentMutation(c config, op Op, opts ...attachmentOption) *AttachmentMutation {
-	m := &AttachmentMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeAttachment,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withAttachmentID sets the ID field of the mutation.
-func withAttachmentID(id uuid.UUID) attachmentOption {
-	return func(m *AttachmentMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *Attachment
-		)
-		m.oldValue = func(ctx context.Context) (*Attachment, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().Attachment.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withAttachment sets the old Attachment of the mutation.
-func withAttachment(node *Attachment) attachmentOption {
-	return func(m *AttachmentMutation) {
-		m.oldValue = func(context.Context) (*Attachment, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m AttachmentMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m AttachmentMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of Attachment entities.
-func (m *AttachmentMutation) SetID(id uuid.UUID) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *AttachmentMutation) ID() (id uuid.UUID, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *AttachmentMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []uuid.UUID{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().Attachment.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetTenantID sets the "tenant_id" field.
-func (m *AttachmentMutation) SetTenantID(u uuid.UUID) {
-	m.tenant = &u
-}
-
-// TenantID returns the value of the "tenant_id" field in the mutation.
-func (m *AttachmentMutation) TenantID() (r uuid.UUID, exists bool) {
-	v := m.tenant
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTenantID returns the old "tenant_id" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTenantID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTenantID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTenantID: %w", err)
-	}
-	return oldValue.TenantID, nil
-}
-
-// ResetTenantID resets all changes to the "tenant_id" field.
-func (m *AttachmentMutation) ResetTenantID() {
-	m.tenant = nil
-}
-
-// SetTaskID sets the "task_id" field.
-func (m *AttachmentMutation) SetTaskID(u uuid.UUID) {
-	m.task = &u
-}
-
-// TaskID returns the value of the "task_id" field in the mutation.
-func (m *AttachmentMutation) TaskID() (r uuid.UUID, exists bool) {
-	v := m.task
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTaskID returns the old "task_id" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldTaskID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTaskID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
-	}
-	return oldValue.TaskID, nil
-}
-
-// ResetTaskID resets all changes to the "task_id" field.
-func (m *AttachmentMutation) ResetTaskID() {
-	m.task = nil
-}
-
-// SetUploadedBy sets the "uploaded_by" field.
-func (m *AttachmentMutation) SetUploadedBy(u uuid.UUID) {
-	m.uploader = &u
-}
-
-// UploadedBy returns the value of the "uploaded_by" field in the mutation.
-func (m *AttachmentMutation) UploadedBy() (r uuid.UUID, exists bool) {
-	v := m.uploader
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUploadedBy returns the old "uploaded_by" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldUploadedBy(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUploadedBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUploadedBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUploadedBy: %w", err)
-	}
-	return oldValue.UploadedBy, nil
-}
-
-// ResetUploadedBy resets all changes to the "uploaded_by" field.
-func (m *AttachmentMutation) ResetUploadedBy() {
-	m.uploader = nil
-}
-
-// SetFileName sets the "file_name" field.
-func (m *AttachmentMutation) SetFileName(s string) {
-	m.file_name = &s
-}
-
-// FileName returns the value of the "file_name" field in the mutation.
-func (m *AttachmentMutation) FileName() (r string, exists bool) {
-	v := m.file_name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFileName returns the old "file_name" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldFileName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFileName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFileName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFileName: %w", err)
-	}
-	return oldValue.FileName, nil
-}
-
-// ResetFileName resets all changes to the "file_name" field.
-func (m *AttachmentMutation) ResetFileName() {
-	m.file_name = nil
-}
-
-// SetStoragePath sets the "storage_path" field.
-func (m *AttachmentMutation) SetStoragePath(s string) {
-	m.storage_path = &s
-}
-
-// StoragePath returns the value of the "storage_path" field in the mutation.
-func (m *AttachmentMutation) StoragePath() (r string, exists bool) {
-	v := m.storage_path
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldStoragePath returns the old "storage_path" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldStoragePath(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldStoragePath is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldStoragePath requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldStoragePath: %w", err)
-	}
-	return oldValue.StoragePath, nil
-}
-
-// ResetStoragePath resets all changes to the "storage_path" field.
-func (m *AttachmentMutation) ResetStoragePath() {
-	m.storage_path = nil
-}
-
-// SetContentType sets the "content_type" field.
-func (m *AttachmentMutation) SetContentType(s string) {
-	m.content_type = &s
-}
-
-// ContentType returns the value of the "content_type" field in the mutation.
-func (m *AttachmentMutation) ContentType() (r string, exists bool) {
-	v := m.content_type
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldContentType returns the old "content_type" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldContentType(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldContentType is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldContentType requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldContentType: %w", err)
-	}
-	return oldValue.ContentType, nil
-}
-
-// ResetContentType resets all changes to the "content_type" field.
-func (m *AttachmentMutation) ResetContentType() {
-	m.content_type = nil
-}
-
-// SetSizeBytes sets the "size_bytes" field.
-func (m *AttachmentMutation) SetSizeBytes(i int64) {
-	m.size_bytes = &i
-	m.addsize_bytes = nil
-}
-
-// SizeBytes returns the value of the "size_bytes" field in the mutation.
-func (m *AttachmentMutation) SizeBytes() (r int64, exists bool) {
-	v := m.size_bytes
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSizeBytes returns the old "size_bytes" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
-	}
-	return oldValue.SizeBytes, nil
-}
-
-// AddSizeBytes adds i to the "size_bytes" field.
-func (m *AttachmentMutation) AddSizeBytes(i int64) {
-	if m.addsize_bytes != nil {
-		*m.addsize_bytes += i
-	} else {
-		m.addsize_bytes = &i
-	}
-}
-
-// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
-func (m *AttachmentMutation) AddedSizeBytes() (r int64, exists bool) {
-	v := m.addsize_bytes
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetSizeBytes resets all changes to the "size_bytes" field.
-func (m *AttachmentMutation) ResetSizeBytes() {
-	m.size_bytes = nil
-	m.addsize_bytes = nil
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *AttachmentMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *AttachmentMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Attachment entity.
-// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AttachmentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *AttachmentMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// ClearTenant clears the "tenant" edge to the Tenant entity.
-func (m *AttachmentMutation) ClearTenant() {
-	m.clearedtenant = true
-	m.clearedFields[attachment.FieldTenantID] = struct{}{}
-}
-
-// TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
-func (m *AttachmentMutation) TenantCleared() bool {
-	return m.clearedtenant
-}
-
-// TenantIDs returns the "tenant" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// TenantID instead. It exists only for internal usage by the builders.
-func (m *AttachmentMutation) TenantIDs() (ids []uuid.UUID) {
-	if id := m.tenant; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetTenant resets all changes to the "tenant" edge.
-func (m *AttachmentMutation) ResetTenant() {
-	m.tenant = nil
-	m.clearedtenant = false
-}
-
-// ClearTask clears the "task" edge to the Task entity.
-func (m *AttachmentMutation) ClearTask() {
-	m.clearedtask = true
-	m.clearedFields[attachment.FieldTaskID] = struct{}{}
-}
-
-// TaskCleared reports if the "task" edge to the Task entity was cleared.
-func (m *AttachmentMutation) TaskCleared() bool {
-	return m.clearedtask
-}
-
-// TaskIDs returns the "task" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// TaskID instead. It exists only for internal usage by the builders.
-func (m *AttachmentMutation) TaskIDs() (ids []uuid.UUID) {
-	if id := m.task; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetTask resets all changes to the "task" edge.
-func (m *AttachmentMutation) ResetTask() {
-	m.task = nil
-	m.clearedtask = false
-}
-
-// SetUploaderID sets the "uploader" edge to the User entity by id.
-func (m *AttachmentMutation) SetUploaderID(id uuid.UUID) {
-	m.uploader = &id
-}
-
-// ClearUploader clears the "uploader" edge to the User entity.
-func (m *AttachmentMutation) ClearUploader() {
-	m.cleareduploader = true
-	m.clearedFields[attachment.FieldUploadedBy] = struct{}{}
-}
-
-// UploaderCleared reports if the "uploader" edge to the User entity was cleared.
-func (m *AttachmentMutation) UploaderCleared() bool {
-	return m.cleareduploader
-}
-
-// UploaderID returns the "uploader" edge ID in the mutation.
-func (m *AttachmentMutation) UploaderID() (id uuid.UUID, exists bool) {
-	if m.uploader != nil {
-		return *m.uploader, true
-	}
-	return
-}
-
-// UploaderIDs returns the "uploader" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// UploaderID instead. It exists only for internal usage by the builders.
-func (m *AttachmentMutation) UploaderIDs() (ids []uuid.UUID) {
-	if id := m.uploader; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetUploader resets all changes to the "uploader" edge.
-func (m *AttachmentMutation) ResetUploader() {
-	m.uploader = nil
-	m.cleareduploader = false
-}
-
-// Where appends a list predicates to the AttachmentMutation builder.
-func (m *AttachmentMutation) Where(ps ...predicate.Attachment) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the AttachmentMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *AttachmentMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.Attachment, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *AttachmentMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *AttachmentMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (Attachment).
-func (m *AttachmentMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *AttachmentMutation) Fields() []string {
-	fields := make([]string, 0, 8)
-	if m.tenant != nil {
-		fields = append(fields, attachment.FieldTenantID)
-	}
-	if m.task != nil {
-		fields = append(fields, attachment.FieldTaskID)
-	}
-	if m.uploader != nil {
-		fields = append(fields, attachment.FieldUploadedBy)
-	}
-	if m.file_name != nil {
-		fields = append(fields, attachment.FieldFileName)
-	}
-	if m.storage_path != nil {
-		fields = append(fields, attachment.FieldStoragePath)
-	}
-	if m.content_type != nil {
-		fields = append(fields, attachment.FieldContentType)
-	}
-	if m.size_bytes != nil {
-		fields = append(fields, attachment.FieldSizeBytes)
-	}
-	if m.created_at != nil {
-		fields = append(fields, attachment.FieldCreatedAt)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *AttachmentMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case attachment.FieldTenantID:
-		return m.TenantID()
-	case attachment.FieldTaskID:
-		return m.TaskID()
-	case attachment.FieldUploadedBy:
-		return m.UploadedBy()
-	case attachment.FieldFileName:
-		return m.FileName()
-	case attachment.FieldStoragePath:
-		return m.StoragePath()
-	case attachment.FieldContentType:
-		return m.ContentType()
-	case attachment.FieldSizeBytes:
-		return m.SizeBytes()
-	case attachment.FieldCreatedAt:
-		return m.CreatedAt()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *AttachmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case attachment.FieldTenantID:
-		return m.OldTenantID(ctx)
-	case attachment.FieldTaskID:
-		return m.OldTaskID(ctx)
-	case attachment.FieldUploadedBy:
-		return m.OldUploadedBy(ctx)
-	case attachment.FieldFileName:
-		return m.OldFileName(ctx)
-	case attachment.FieldStoragePath:
-		return m.OldStoragePath(ctx)
-	case attachment.FieldContentType:
-		return m.OldContentType(ctx)
-	case attachment.FieldSizeBytes:
-		return m.OldSizeBytes(ctx)
-	case attachment.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	}
-	return nil, fmt.Errorf("unknown Attachment field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *AttachmentMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case attachment.FieldTenantID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTenantID(v)
-		return nil
-	case attachment.FieldTaskID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTaskID(v)
-		return nil
-	case attachment.FieldUploadedBy:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUploadedBy(v)
-		return nil
-	case attachment.FieldFileName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFileName(v)
-		return nil
-	case attachment.FieldStoragePath:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetStoragePath(v)
-		return nil
-	case attachment.FieldContentType:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetContentType(v)
-		return nil
-	case attachment.FieldSizeBytes:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSizeBytes(v)
-		return nil
-	case attachment.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	}
-	return fmt.Errorf("unknown Attachment field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *AttachmentMutation) AddedFields() []string {
-	var fields []string
-	if m.addsize_bytes != nil {
-		fields = append(fields, attachment.FieldSizeBytes)
-	}
-	return fields
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *AttachmentMutation) AddedField(name string) (ent.Value, bool) {
-	switch name {
-	case attachment.FieldSizeBytes:
-		return m.AddedSizeBytes()
-	}
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *AttachmentMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	case attachment.FieldSizeBytes:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddSizeBytes(v)
-		return nil
-	}
-	return fmt.Errorf("unknown Attachment numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *AttachmentMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *AttachmentMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *AttachmentMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown Attachment nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *AttachmentMutation) ResetField(name string) error {
-	switch name {
-	case attachment.FieldTenantID:
-		m.ResetTenantID()
-		return nil
-	case attachment.FieldTaskID:
-		m.ResetTaskID()
-		return nil
-	case attachment.FieldUploadedBy:
-		m.ResetUploadedBy()
-		return nil
-	case attachment.FieldFileName:
-		m.ResetFileName()
-		return nil
-	case attachment.FieldStoragePath:
-		m.ResetStoragePath()
-		return nil
-	case attachment.FieldContentType:
-		m.ResetContentType()
-		return nil
-	case attachment.FieldSizeBytes:
-		m.ResetSizeBytes()
-		return nil
-	case attachment.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	}
-	return fmt.Errorf("unknown Attachment field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *AttachmentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
-	if m.tenant != nil {
-		edges = append(edges, attachment.EdgeTenant)
-	}
-	if m.task != nil {
-		edges = append(edges, attachment.EdgeTask)
-	}
-	if m.uploader != nil {
-		edges = append(edges, attachment.EdgeUploader)
-	}
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *AttachmentMutation) AddedIDs(name string) []ent.Value {
-	switch name {
-	case attachment.EdgeTenant:
-		if id := m.tenant; id != nil {
-			return []ent.Value{*id}
-		}
-	case attachment.EdgeTask:
-		if id := m.task; id != nil {
-			return []ent.Value{*id}
-		}
-	case attachment.EdgeUploader:
-		if id := m.uploader; id != nil {
-			return []ent.Value{*id}
-		}
-	}
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *AttachmentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *AttachmentMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *AttachmentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
-	if m.clearedtenant {
-		edges = append(edges, attachment.EdgeTenant)
-	}
-	if m.clearedtask {
-		edges = append(edges, attachment.EdgeTask)
-	}
-	if m.cleareduploader {
-		edges = append(edges, attachment.EdgeUploader)
-	}
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *AttachmentMutation) EdgeCleared(name string) bool {
-	switch name {
-	case attachment.EdgeTenant:
-		return m.clearedtenant
-	case attachment.EdgeTask:
-		return m.clearedtask
-	case attachment.EdgeUploader:
-		return m.cleareduploader
-	}
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *AttachmentMutation) ClearEdge(name string) error {
-	switch name {
-	case attachment.EdgeTenant:
-		m.ClearTenant()
-		return nil
-	case attachment.EdgeTask:
-		m.ClearTask()
-		return nil
-	case attachment.EdgeUploader:
-		m.ClearUploader()
-		return nil
-	}
-	return fmt.Errorf("unknown Attachment unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *AttachmentMutation) ResetEdge(name string) error {
-	switch name {
-	case attachment.EdgeTenant:
-		m.ResetTenant()
-		return nil
-	case attachment.EdgeTask:
-		m.ResetTask()
-		return nil
-	case attachment.EdgeUploader:
-		m.ResetUploader()
-		return nil
-	}
-	return fmt.Errorf("unknown Attachment edge %s", name)
-}
 
 // AuditLogMutation represents an operation that mutates the AuditLog nodes in the graph.
 type AuditLogMutation struct {
@@ -957,11 +52,11 @@ type AuditLogMutation struct {
 	op            Op
 	typ           string
 	id            *uuid.UUID
+	created_at    *time.Time
 	action        *string
 	entity_type   *string
-	entity_id     *uuid.UUID
+	entity_id     *string
 	metadata      *map[string]interface{}
-	created_at    *time.Time
 	clearedFields map[string]struct{}
 	tenant        *uuid.UUID
 	clearedtenant bool
@@ -1076,6 +171,42 @@ func (m *AuditLogMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *AuditLogMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AuditLogMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AuditLog entity.
+// If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AuditLogMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *AuditLogMutation) SetTenantID(u uuid.UUID) {
 	m.tenant = &u
@@ -1093,7 +224,7 @@ func (m *AuditLogMutation) TenantID() (r uuid.UUID, exists bool) {
 // OldTenantID returns the old "tenant_id" field's value of the AuditLog entity.
 // If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditLogMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err error) {
+func (m *AuditLogMutation) OldTenantID(ctx context.Context) (v *uuid.UUID, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldTenantID is only allowed on UpdateOne operations")
 	}
@@ -1107,9 +238,22 @@ func (m *AuditLogMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err er
 	return oldValue.TenantID, nil
 }
 
+// ClearTenantID clears the value of the "tenant_id" field.
+func (m *AuditLogMutation) ClearTenantID() {
+	m.tenant = nil
+	m.clearedFields[auditlog.FieldTenantID] = struct{}{}
+}
+
+// TenantIDCleared returns if the "tenant_id" field was cleared in this mutation.
+func (m *AuditLogMutation) TenantIDCleared() bool {
+	_, ok := m.clearedFields[auditlog.FieldTenantID]
+	return ok
+}
+
 // ResetTenantID resets all changes to the "tenant_id" field.
 func (m *AuditLogMutation) ResetTenantID() {
 	m.tenant = nil
+	delete(m.clearedFields, auditlog.FieldTenantID)
 }
 
 // SetActorID sets the "actor_id" field.
@@ -1129,7 +273,7 @@ func (m *AuditLogMutation) ActorID() (r uuid.UUID, exists bool) {
 // OldActorID returns the old "actor_id" field's value of the AuditLog entity.
 // If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditLogMutation) OldActorID(ctx context.Context) (v *uuid.UUID, err error) {
+func (m *AuditLogMutation) OldActorID(ctx context.Context) (v uuid.UUID, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldActorID is only allowed on UpdateOne operations")
 	}
@@ -1143,22 +287,9 @@ func (m *AuditLogMutation) OldActorID(ctx context.Context) (v *uuid.UUID, err er
 	return oldValue.ActorID, nil
 }
 
-// ClearActorID clears the value of the "actor_id" field.
-func (m *AuditLogMutation) ClearActorID() {
-	m.actor = nil
-	m.clearedFields[auditlog.FieldActorID] = struct{}{}
-}
-
-// ActorIDCleared returns if the "actor_id" field was cleared in this mutation.
-func (m *AuditLogMutation) ActorIDCleared() bool {
-	_, ok := m.clearedFields[auditlog.FieldActorID]
-	return ok
-}
-
 // ResetActorID resets all changes to the "actor_id" field.
 func (m *AuditLogMutation) ResetActorID() {
 	m.actor = nil
-	delete(m.clearedFields, auditlog.FieldActorID)
 }
 
 // SetAction sets the "action" field.
@@ -1234,12 +365,12 @@ func (m *AuditLogMutation) ResetEntityType() {
 }
 
 // SetEntityID sets the "entity_id" field.
-func (m *AuditLogMutation) SetEntityID(u uuid.UUID) {
-	m.entity_id = &u
+func (m *AuditLogMutation) SetEntityID(s string) {
+	m.entity_id = &s
 }
 
 // EntityID returns the value of the "entity_id" field in the mutation.
-func (m *AuditLogMutation) EntityID() (r uuid.UUID, exists bool) {
+func (m *AuditLogMutation) EntityID() (r string, exists bool) {
 	v := m.entity_id
 	if v == nil {
 		return
@@ -1250,7 +381,7 @@ func (m *AuditLogMutation) EntityID() (r uuid.UUID, exists bool) {
 // OldEntityID returns the old "entity_id" field's value of the AuditLog entity.
 // If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditLogMutation) OldEntityID(ctx context.Context) (v *uuid.UUID, err error) {
+func (m *AuditLogMutation) OldEntityID(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
 	}
@@ -1264,22 +395,9 @@ func (m *AuditLogMutation) OldEntityID(ctx context.Context) (v *uuid.UUID, err e
 	return oldValue.EntityID, nil
 }
 
-// ClearEntityID clears the value of the "entity_id" field.
-func (m *AuditLogMutation) ClearEntityID() {
-	m.entity_id = nil
-	m.clearedFields[auditlog.FieldEntityID] = struct{}{}
-}
-
-// EntityIDCleared returns if the "entity_id" field was cleared in this mutation.
-func (m *AuditLogMutation) EntityIDCleared() bool {
-	_, ok := m.clearedFields[auditlog.FieldEntityID]
-	return ok
-}
-
 // ResetEntityID resets all changes to the "entity_id" field.
 func (m *AuditLogMutation) ResetEntityID() {
 	m.entity_id = nil
-	delete(m.clearedFields, auditlog.FieldEntityID)
 }
 
 // SetMetadata sets the "metadata" field.
@@ -1331,42 +449,6 @@ func (m *AuditLogMutation) ResetMetadata() {
 	delete(m.clearedFields, auditlog.FieldMetadata)
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *AuditLogMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *AuditLogMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the AuditLog entity.
-// If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AuditLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *AuditLogMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (m *AuditLogMutation) ClearTenant() {
 	m.clearedtenant = true
@@ -1375,7 +457,7 @@ func (m *AuditLogMutation) ClearTenant() {
 
 // TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
 func (m *AuditLogMutation) TenantCleared() bool {
-	return m.clearedtenant
+	return m.TenantIDCleared() || m.clearedtenant
 }
 
 // TenantIDs returns the "tenant" edge IDs in the mutation.
@@ -1402,7 +484,7 @@ func (m *AuditLogMutation) ClearActor() {
 
 // ActorCleared reports if the "actor" edge to the User entity was cleared.
 func (m *AuditLogMutation) ActorCleared() bool {
-	return m.ActorIDCleared() || m.clearedactor
+	return m.clearedactor
 }
 
 // ActorIDs returns the "actor" edge IDs in the mutation.
@@ -1456,6 +538,9 @@ func (m *AuditLogMutation) Type() string {
 // AddedFields().
 func (m *AuditLogMutation) Fields() []string {
 	fields := make([]string, 0, 7)
+	if m.created_at != nil {
+		fields = append(fields, auditlog.FieldCreatedAt)
+	}
 	if m.tenant != nil {
 		fields = append(fields, auditlog.FieldTenantID)
 	}
@@ -1474,9 +559,6 @@ func (m *AuditLogMutation) Fields() []string {
 	if m.metadata != nil {
 		fields = append(fields, auditlog.FieldMetadata)
 	}
-	if m.created_at != nil {
-		fields = append(fields, auditlog.FieldCreatedAt)
-	}
 	return fields
 }
 
@@ -1485,6 +567,8 @@ func (m *AuditLogMutation) Fields() []string {
 // schema.
 func (m *AuditLogMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case auditlog.FieldCreatedAt:
+		return m.CreatedAt()
 	case auditlog.FieldTenantID:
 		return m.TenantID()
 	case auditlog.FieldActorID:
@@ -1497,8 +581,6 @@ func (m *AuditLogMutation) Field(name string) (ent.Value, bool) {
 		return m.EntityID()
 	case auditlog.FieldMetadata:
 		return m.Metadata()
-	case auditlog.FieldCreatedAt:
-		return m.CreatedAt()
 	}
 	return nil, false
 }
@@ -1508,6 +590,8 @@ func (m *AuditLogMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *AuditLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case auditlog.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
 	case auditlog.FieldTenantID:
 		return m.OldTenantID(ctx)
 	case auditlog.FieldActorID:
@@ -1520,8 +604,6 @@ func (m *AuditLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldEntityID(ctx)
 	case auditlog.FieldMetadata:
 		return m.OldMetadata(ctx)
-	case auditlog.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown AuditLog field %s", name)
 }
@@ -1531,6 +613,13 @@ func (m *AuditLogMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *AuditLogMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case auditlog.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
 	case auditlog.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -1560,7 +649,7 @@ func (m *AuditLogMutation) SetField(name string, value ent.Value) error {
 		m.SetEntityType(v)
 		return nil
 	case auditlog.FieldEntityID:
-		v, ok := value.(uuid.UUID)
+		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -1572,13 +661,6 @@ func (m *AuditLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMetadata(v)
-		return nil
-	case auditlog.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown AuditLog field %s", name)
@@ -1610,11 +692,8 @@ func (m *AuditLogMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *AuditLogMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(auditlog.FieldActorID) {
-		fields = append(fields, auditlog.FieldActorID)
-	}
-	if m.FieldCleared(auditlog.FieldEntityID) {
-		fields = append(fields, auditlog.FieldEntityID)
+	if m.FieldCleared(auditlog.FieldTenantID) {
+		fields = append(fields, auditlog.FieldTenantID)
 	}
 	if m.FieldCleared(auditlog.FieldMetadata) {
 		fields = append(fields, auditlog.FieldMetadata)
@@ -1633,11 +712,8 @@ func (m *AuditLogMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *AuditLogMutation) ClearField(name string) error {
 	switch name {
-	case auditlog.FieldActorID:
-		m.ClearActorID()
-		return nil
-	case auditlog.FieldEntityID:
-		m.ClearEntityID()
+	case auditlog.FieldTenantID:
+		m.ClearTenantID()
 		return nil
 	case auditlog.FieldMetadata:
 		m.ClearMetadata()
@@ -1650,6 +726,9 @@ func (m *AuditLogMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *AuditLogMutation) ResetField(name string) error {
 	switch name {
+	case auditlog.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
 	case auditlog.FieldTenantID:
 		m.ResetTenantID()
 		return nil
@@ -1667,9 +746,6 @@ func (m *AuditLogMutation) ResetField(name string) error {
 		return nil
 	case auditlog.FieldMetadata:
 		m.ResetMetadata()
-		return nil
-	case auditlog.FieldCreatedAt:
-		m.ResetCreatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown AuditLog field %s", name)
@@ -1767,765 +843,16 @@ func (m *AuditLogMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditLog edge %s", name)
 }
 
-// CommentMutation represents an operation that mutates the Comment nodes in the graph.
-type CommentMutation struct {
-	config
-	op            Op
-	typ           string
-	id            *uuid.UUID
-	body          *string
-	created_at    *time.Time
-	updated_at    *time.Time
-	clearedFields map[string]struct{}
-	tenant        *uuid.UUID
-	clearedtenant bool
-	task          *uuid.UUID
-	clearedtask   bool
-	author        *uuid.UUID
-	clearedauthor bool
-	done          bool
-	oldValue      func(context.Context) (*Comment, error)
-	predicates    []predicate.Comment
-}
-
-var _ ent.Mutation = (*CommentMutation)(nil)
-
-// commentOption allows management of the mutation configuration using functional options.
-type commentOption func(*CommentMutation)
-
-// newCommentMutation creates new mutation for the Comment entity.
-func newCommentMutation(c config, op Op, opts ...commentOption) *CommentMutation {
-	m := &CommentMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeComment,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withCommentID sets the ID field of the mutation.
-func withCommentID(id uuid.UUID) commentOption {
-	return func(m *CommentMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *Comment
-		)
-		m.oldValue = func(ctx context.Context) (*Comment, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().Comment.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withComment sets the old Comment of the mutation.
-func withComment(node *Comment) commentOption {
-	return func(m *CommentMutation) {
-		m.oldValue = func(context.Context) (*Comment, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m CommentMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m CommentMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of Comment entities.
-func (m *CommentMutation) SetID(id uuid.UUID) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *CommentMutation) ID() (id uuid.UUID, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *CommentMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []uuid.UUID{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().Comment.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetTenantID sets the "tenant_id" field.
-func (m *CommentMutation) SetTenantID(u uuid.UUID) {
-	m.tenant = &u
-}
-
-// TenantID returns the value of the "tenant_id" field in the mutation.
-func (m *CommentMutation) TenantID() (r uuid.UUID, exists bool) {
-	v := m.tenant
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTenantID returns the old "tenant_id" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTenantID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTenantID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTenantID: %w", err)
-	}
-	return oldValue.TenantID, nil
-}
-
-// ResetTenantID resets all changes to the "tenant_id" field.
-func (m *CommentMutation) ResetTenantID() {
-	m.tenant = nil
-}
-
-// SetTaskID sets the "task_id" field.
-func (m *CommentMutation) SetTaskID(u uuid.UUID) {
-	m.task = &u
-}
-
-// TaskID returns the value of the "task_id" field in the mutation.
-func (m *CommentMutation) TaskID() (r uuid.UUID, exists bool) {
-	v := m.task
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTaskID returns the old "task_id" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldTaskID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTaskID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
-	}
-	return oldValue.TaskID, nil
-}
-
-// ResetTaskID resets all changes to the "task_id" field.
-func (m *CommentMutation) ResetTaskID() {
-	m.task = nil
-}
-
-// SetAuthorID sets the "author_id" field.
-func (m *CommentMutation) SetAuthorID(u uuid.UUID) {
-	m.author = &u
-}
-
-// AuthorID returns the value of the "author_id" field in the mutation.
-func (m *CommentMutation) AuthorID() (r uuid.UUID, exists bool) {
-	v := m.author
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAuthorID returns the old "author_id" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldAuthorID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAuthorID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
-	}
-	return oldValue.AuthorID, nil
-}
-
-// ResetAuthorID resets all changes to the "author_id" field.
-func (m *CommentMutation) ResetAuthorID() {
-	m.author = nil
-}
-
-// SetBody sets the "body" field.
-func (m *CommentMutation) SetBody(s string) {
-	m.body = &s
-}
-
-// Body returns the value of the "body" field in the mutation.
-func (m *CommentMutation) Body() (r string, exists bool) {
-	v := m.body
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldBody returns the old "body" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldBody(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldBody is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldBody requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldBody: %w", err)
-	}
-	return oldValue.Body, nil
-}
-
-// ResetBody resets all changes to the "body" field.
-func (m *CommentMutation) ResetBody() {
-	m.body = nil
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *CommentMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *CommentMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *CommentMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *CommentMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *CommentMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Comment entity.
-// If the Comment object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CommentMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *CommentMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// ClearTenant clears the "tenant" edge to the Tenant entity.
-func (m *CommentMutation) ClearTenant() {
-	m.clearedtenant = true
-	m.clearedFields[comment.FieldTenantID] = struct{}{}
-}
-
-// TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
-func (m *CommentMutation) TenantCleared() bool {
-	return m.clearedtenant
-}
-
-// TenantIDs returns the "tenant" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// TenantID instead. It exists only for internal usage by the builders.
-func (m *CommentMutation) TenantIDs() (ids []uuid.UUID) {
-	if id := m.tenant; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetTenant resets all changes to the "tenant" edge.
-func (m *CommentMutation) ResetTenant() {
-	m.tenant = nil
-	m.clearedtenant = false
-}
-
-// ClearTask clears the "task" edge to the Task entity.
-func (m *CommentMutation) ClearTask() {
-	m.clearedtask = true
-	m.clearedFields[comment.FieldTaskID] = struct{}{}
-}
-
-// TaskCleared reports if the "task" edge to the Task entity was cleared.
-func (m *CommentMutation) TaskCleared() bool {
-	return m.clearedtask
-}
-
-// TaskIDs returns the "task" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// TaskID instead. It exists only for internal usage by the builders.
-func (m *CommentMutation) TaskIDs() (ids []uuid.UUID) {
-	if id := m.task; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetTask resets all changes to the "task" edge.
-func (m *CommentMutation) ResetTask() {
-	m.task = nil
-	m.clearedtask = false
-}
-
-// ClearAuthor clears the "author" edge to the User entity.
-func (m *CommentMutation) ClearAuthor() {
-	m.clearedauthor = true
-	m.clearedFields[comment.FieldAuthorID] = struct{}{}
-}
-
-// AuthorCleared reports if the "author" edge to the User entity was cleared.
-func (m *CommentMutation) AuthorCleared() bool {
-	return m.clearedauthor
-}
-
-// AuthorIDs returns the "author" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// AuthorID instead. It exists only for internal usage by the builders.
-func (m *CommentMutation) AuthorIDs() (ids []uuid.UUID) {
-	if id := m.author; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetAuthor resets all changes to the "author" edge.
-func (m *CommentMutation) ResetAuthor() {
-	m.author = nil
-	m.clearedauthor = false
-}
-
-// Where appends a list predicates to the CommentMutation builder.
-func (m *CommentMutation) Where(ps ...predicate.Comment) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the CommentMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *CommentMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.Comment, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *CommentMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *CommentMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (Comment).
-func (m *CommentMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *CommentMutation) Fields() []string {
-	fields := make([]string, 0, 6)
-	if m.tenant != nil {
-		fields = append(fields, comment.FieldTenantID)
-	}
-	if m.task != nil {
-		fields = append(fields, comment.FieldTaskID)
-	}
-	if m.author != nil {
-		fields = append(fields, comment.FieldAuthorID)
-	}
-	if m.body != nil {
-		fields = append(fields, comment.FieldBody)
-	}
-	if m.created_at != nil {
-		fields = append(fields, comment.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, comment.FieldUpdatedAt)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *CommentMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case comment.FieldTenantID:
-		return m.TenantID()
-	case comment.FieldTaskID:
-		return m.TaskID()
-	case comment.FieldAuthorID:
-		return m.AuthorID()
-	case comment.FieldBody:
-		return m.Body()
-	case comment.FieldCreatedAt:
-		return m.CreatedAt()
-	case comment.FieldUpdatedAt:
-		return m.UpdatedAt()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *CommentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case comment.FieldTenantID:
-		return m.OldTenantID(ctx)
-	case comment.FieldTaskID:
-		return m.OldTaskID(ctx)
-	case comment.FieldAuthorID:
-		return m.OldAuthorID(ctx)
-	case comment.FieldBody:
-		return m.OldBody(ctx)
-	case comment.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case comment.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	}
-	return nil, fmt.Errorf("unknown Comment field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *CommentMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case comment.FieldTenantID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTenantID(v)
-		return nil
-	case comment.FieldTaskID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTaskID(v)
-		return nil
-	case comment.FieldAuthorID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAuthorID(v)
-		return nil
-	case comment.FieldBody:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetBody(v)
-		return nil
-	case comment.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case comment.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	}
-	return fmt.Errorf("unknown Comment field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *CommentMutation) AddedFields() []string {
-	return nil
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *CommentMutation) AddedField(name string) (ent.Value, bool) {
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *CommentMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	}
-	return fmt.Errorf("unknown Comment numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *CommentMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *CommentMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *CommentMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown Comment nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *CommentMutation) ResetField(name string) error {
-	switch name {
-	case comment.FieldTenantID:
-		m.ResetTenantID()
-		return nil
-	case comment.FieldTaskID:
-		m.ResetTaskID()
-		return nil
-	case comment.FieldAuthorID:
-		m.ResetAuthorID()
-		return nil
-	case comment.FieldBody:
-		m.ResetBody()
-		return nil
-	case comment.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case comment.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	}
-	return fmt.Errorf("unknown Comment field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *CommentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
-	if m.tenant != nil {
-		edges = append(edges, comment.EdgeTenant)
-	}
-	if m.task != nil {
-		edges = append(edges, comment.EdgeTask)
-	}
-	if m.author != nil {
-		edges = append(edges, comment.EdgeAuthor)
-	}
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *CommentMutation) AddedIDs(name string) []ent.Value {
-	switch name {
-	case comment.EdgeTenant:
-		if id := m.tenant; id != nil {
-			return []ent.Value{*id}
-		}
-	case comment.EdgeTask:
-		if id := m.task; id != nil {
-			return []ent.Value{*id}
-		}
-	case comment.EdgeAuthor:
-		if id := m.author; id != nil {
-			return []ent.Value{*id}
-		}
-	}
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *CommentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *CommentMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *CommentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
-	if m.clearedtenant {
-		edges = append(edges, comment.EdgeTenant)
-	}
-	if m.clearedtask {
-		edges = append(edges, comment.EdgeTask)
-	}
-	if m.clearedauthor {
-		edges = append(edges, comment.EdgeAuthor)
-	}
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *CommentMutation) EdgeCleared(name string) bool {
-	switch name {
-	case comment.EdgeTenant:
-		return m.clearedtenant
-	case comment.EdgeTask:
-		return m.clearedtask
-	case comment.EdgeAuthor:
-		return m.clearedauthor
-	}
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *CommentMutation) ClearEdge(name string) error {
-	switch name {
-	case comment.EdgeTenant:
-		m.ClearTenant()
-		return nil
-	case comment.EdgeTask:
-		m.ClearTask()
-		return nil
-	case comment.EdgeAuthor:
-		m.ClearAuthor()
-		return nil
-	}
-	return fmt.Errorf("unknown Comment unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *CommentMutation) ResetEdge(name string) error {
-	switch name {
-	case comment.EdgeTenant:
-		m.ResetTenant()
-		return nil
-	case comment.EdgeTask:
-		m.ResetTask()
-		return nil
-	case comment.EdgeAuthor:
-		m.ResetAuthor()
-		return nil
-	}
-	return fmt.Errorf("unknown Comment edge %s", name)
-}
-
 // NotificationMutation represents an operation that mutates the Notification nodes in the graph.
 type NotificationMutation struct {
 	config
 	op            Op
 	typ           string
 	id            *uuid.UUID
-	_type         *string
+	created_at    *time.Time
 	title         *string
 	message       *string
 	is_read       *bool
-	created_at    *time.Time
 	clearedFields map[string]struct{}
 	tenant        *uuid.UUID
 	clearedtenant bool
@@ -2640,6 +967,42 @@ func (m *NotificationMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *NotificationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *NotificationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *NotificationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *NotificationMutation) SetTenantID(u uuid.UUID) {
 	m.tenant = &u
@@ -2710,42 +1073,6 @@ func (m *NotificationMutation) OldUserID(ctx context.Context) (v uuid.UUID, err 
 // ResetUserID resets all changes to the "user_id" field.
 func (m *NotificationMutation) ResetUserID() {
 	m.user = nil
-}
-
-// SetType sets the "type" field.
-func (m *NotificationMutation) SetType(s string) {
-	m._type = &s
-}
-
-// GetType returns the value of the "type" field in the mutation.
-func (m *NotificationMutation) GetType() (r string, exists bool) {
-	v := m._type
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldType returns the old "type" field's value of the Notification entity.
-// If the Notification object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NotificationMutation) OldType(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldType is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldType requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldType: %w", err)
-	}
-	return oldValue.Type, nil
-}
-
-// ResetType resets all changes to the "type" field.
-func (m *NotificationMutation) ResetType() {
-	m._type = nil
 }
 
 // SetTitle sets the "title" field.
@@ -2856,42 +1183,6 @@ func (m *NotificationMutation) ResetIsRead() {
 	m.is_read = nil
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *NotificationMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *NotificationMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Notification entity.
-// If the Notification object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *NotificationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *NotificationMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (m *NotificationMutation) ClearTenant() {
 	m.clearedtenant = true
@@ -2980,15 +1271,15 @@ func (m *NotificationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 6)
+	if m.created_at != nil {
+		fields = append(fields, notification.FieldCreatedAt)
+	}
 	if m.tenant != nil {
 		fields = append(fields, notification.FieldTenantID)
 	}
 	if m.user != nil {
 		fields = append(fields, notification.FieldUserID)
-	}
-	if m._type != nil {
-		fields = append(fields, notification.FieldType)
 	}
 	if m.title != nil {
 		fields = append(fields, notification.FieldTitle)
@@ -2999,9 +1290,6 @@ func (m *NotificationMutation) Fields() []string {
 	if m.is_read != nil {
 		fields = append(fields, notification.FieldIsRead)
 	}
-	if m.created_at != nil {
-		fields = append(fields, notification.FieldCreatedAt)
-	}
 	return fields
 }
 
@@ -3010,20 +1298,18 @@ func (m *NotificationMutation) Fields() []string {
 // schema.
 func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case notification.FieldCreatedAt:
+		return m.CreatedAt()
 	case notification.FieldTenantID:
 		return m.TenantID()
 	case notification.FieldUserID:
 		return m.UserID()
-	case notification.FieldType:
-		return m.GetType()
 	case notification.FieldTitle:
 		return m.Title()
 	case notification.FieldMessage:
 		return m.Message()
 	case notification.FieldIsRead:
 		return m.IsRead()
-	case notification.FieldCreatedAt:
-		return m.CreatedAt()
 	}
 	return nil, false
 }
@@ -3033,20 +1319,18 @@ func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case notification.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
 	case notification.FieldTenantID:
 		return m.OldTenantID(ctx)
 	case notification.FieldUserID:
 		return m.OldUserID(ctx)
-	case notification.FieldType:
-		return m.OldType(ctx)
 	case notification.FieldTitle:
 		return m.OldTitle(ctx)
 	case notification.FieldMessage:
 		return m.OldMessage(ctx)
 	case notification.FieldIsRead:
 		return m.OldIsRead(ctx)
-	case notification.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Notification field %s", name)
 }
@@ -3056,6 +1340,13 @@ func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.V
 // type.
 func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case notification.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
 	case notification.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -3069,13 +1360,6 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
-		return nil
-	case notification.FieldType:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetType(v)
 		return nil
 	case notification.FieldTitle:
 		v, ok := value.(string)
@@ -3097,13 +1381,6 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsRead(v)
-		return nil
-	case notification.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Notification field %s", name)
@@ -3154,14 +1431,14 @@ func (m *NotificationMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *NotificationMutation) ResetField(name string) error {
 	switch name {
+	case notification.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
 	case notification.FieldTenantID:
 		m.ResetTenantID()
 		return nil
 	case notification.FieldUserID:
 		m.ResetUserID()
-		return nil
-	case notification.FieldType:
-		m.ResetType()
 		return nil
 	case notification.FieldTitle:
 		m.ResetTitle()
@@ -3171,9 +1448,6 @@ func (m *NotificationMutation) ResetField(name string) error {
 		return nil
 	case notification.FieldIsRead:
 		m.ResetIsRead()
-		return nil
-	case notification.FieldCreatedAt:
-		m.ResetCreatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Notification field %s", name)
@@ -3277,19 +1551,19 @@ type ProjectMutation struct {
 	op             Op
 	typ            string
 	id             *uuid.UUID
+	created_at     *time.Time
+	updated_at     *time.Time
 	name           *string
 	description    *string
 	status         *project.Status
 	priority       *project.Priority
 	start_date     *time.Time
-	due_date       *time.Time
-	manager_id     *uuid.UUID
-	created_by     *uuid.UUID
-	created_at     *time.Time
-	updated_at     *time.Time
+	end_date       *time.Time
 	clearedFields  map[string]struct{}
 	tenant         *uuid.UUID
 	clearedtenant  bool
+	manager        *uuid.UUID
+	clearedmanager bool
 	members        map[uuid.UUID]struct{}
 	removedmembers map[uuid.UUID]struct{}
 	clearedmembers bool
@@ -3405,6 +1679,78 @@ func (m *ProjectMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *ProjectMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ProjectMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ProjectMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ProjectMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ProjectMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ProjectMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *ProjectMutation) SetTenantID(u uuid.UUID) {
 	m.tenant = &u
@@ -3439,6 +1785,42 @@ func (m *ProjectMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err err
 // ResetTenantID resets all changes to the "tenant_id" field.
 func (m *ProjectMutation) ResetTenantID() {
 	m.tenant = nil
+}
+
+// SetManagerID sets the "manager_id" field.
+func (m *ProjectMutation) SetManagerID(u uuid.UUID) {
+	m.manager = &u
+}
+
+// ManagerID returns the value of the "manager_id" field in the mutation.
+func (m *ProjectMutation) ManagerID() (r uuid.UUID, exists bool) {
+	v := m.manager
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManagerID returns the old "manager_id" field's value of the Project entity.
+// If the Project object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMutation) OldManagerID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManagerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManagerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManagerID: %w", err)
+	}
+	return oldValue.ManagerID, nil
+}
+
+// ResetManagerID resets all changes to the "manager_id" field.
+func (m *ProjectMutation) ResetManagerID() {
+	m.manager = nil
 }
 
 // SetName sets the "name" field.
@@ -3647,223 +2029,53 @@ func (m *ProjectMutation) ResetStartDate() {
 	delete(m.clearedFields, project.FieldStartDate)
 }
 
-// SetDueDate sets the "due_date" field.
-func (m *ProjectMutation) SetDueDate(t time.Time) {
-	m.due_date = &t
+// SetEndDate sets the "end_date" field.
+func (m *ProjectMutation) SetEndDate(t time.Time) {
+	m.end_date = &t
 }
 
-// DueDate returns the value of the "due_date" field in the mutation.
-func (m *ProjectMutation) DueDate() (r time.Time, exists bool) {
-	v := m.due_date
+// EndDate returns the value of the "end_date" field in the mutation.
+func (m *ProjectMutation) EndDate() (r time.Time, exists bool) {
+	v := m.end_date
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldDueDate returns the old "due_date" field's value of the Project entity.
+// OldEndDate returns the old "end_date" field's value of the Project entity.
 // If the Project object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMutation) OldDueDate(ctx context.Context) (v *time.Time, err error) {
+func (m *ProjectMutation) OldEndDate(ctx context.Context) (v *time.Time, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDueDate is only allowed on UpdateOne operations")
+		return v, errors.New("OldEndDate is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDueDate requires an ID field in the mutation")
+		return v, errors.New("OldEndDate requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDueDate: %w", err)
+		return v, fmt.Errorf("querying old value for OldEndDate: %w", err)
 	}
-	return oldValue.DueDate, nil
+	return oldValue.EndDate, nil
 }
 
-// ClearDueDate clears the value of the "due_date" field.
-func (m *ProjectMutation) ClearDueDate() {
-	m.due_date = nil
-	m.clearedFields[project.FieldDueDate] = struct{}{}
+// ClearEndDate clears the value of the "end_date" field.
+func (m *ProjectMutation) ClearEndDate() {
+	m.end_date = nil
+	m.clearedFields[project.FieldEndDate] = struct{}{}
 }
 
-// DueDateCleared returns if the "due_date" field was cleared in this mutation.
-func (m *ProjectMutation) DueDateCleared() bool {
-	_, ok := m.clearedFields[project.FieldDueDate]
+// EndDateCleared returns if the "end_date" field was cleared in this mutation.
+func (m *ProjectMutation) EndDateCleared() bool {
+	_, ok := m.clearedFields[project.FieldEndDate]
 	return ok
 }
 
-// ResetDueDate resets all changes to the "due_date" field.
-func (m *ProjectMutation) ResetDueDate() {
-	m.due_date = nil
-	delete(m.clearedFields, project.FieldDueDate)
-}
-
-// SetManagerID sets the "manager_id" field.
-func (m *ProjectMutation) SetManagerID(u uuid.UUID) {
-	m.manager_id = &u
-}
-
-// ManagerID returns the value of the "manager_id" field in the mutation.
-func (m *ProjectMutation) ManagerID() (r uuid.UUID, exists bool) {
-	v := m.manager_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldManagerID returns the old "manager_id" field's value of the Project entity.
-// If the Project object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMutation) OldManagerID(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldManagerID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldManagerID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldManagerID: %w", err)
-	}
-	return oldValue.ManagerID, nil
-}
-
-// ClearManagerID clears the value of the "manager_id" field.
-func (m *ProjectMutation) ClearManagerID() {
-	m.manager_id = nil
-	m.clearedFields[project.FieldManagerID] = struct{}{}
-}
-
-// ManagerIDCleared returns if the "manager_id" field was cleared in this mutation.
-func (m *ProjectMutation) ManagerIDCleared() bool {
-	_, ok := m.clearedFields[project.FieldManagerID]
-	return ok
-}
-
-// ResetManagerID resets all changes to the "manager_id" field.
-func (m *ProjectMutation) ResetManagerID() {
-	m.manager_id = nil
-	delete(m.clearedFields, project.FieldManagerID)
-}
-
-// SetCreatedBy sets the "created_by" field.
-func (m *ProjectMutation) SetCreatedBy(u uuid.UUID) {
-	m.created_by = &u
-}
-
-// CreatedBy returns the value of the "created_by" field in the mutation.
-func (m *ProjectMutation) CreatedBy() (r uuid.UUID, exists bool) {
-	v := m.created_by
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedBy returns the old "created_by" field's value of the Project entity.
-// If the Project object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMutation) OldCreatedBy(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
-	}
-	return oldValue.CreatedBy, nil
-}
-
-// ClearCreatedBy clears the value of the "created_by" field.
-func (m *ProjectMutation) ClearCreatedBy() {
-	m.created_by = nil
-	m.clearedFields[project.FieldCreatedBy] = struct{}{}
-}
-
-// CreatedByCleared returns if the "created_by" field was cleared in this mutation.
-func (m *ProjectMutation) CreatedByCleared() bool {
-	_, ok := m.clearedFields[project.FieldCreatedBy]
-	return ok
-}
-
-// ResetCreatedBy resets all changes to the "created_by" field.
-func (m *ProjectMutation) ResetCreatedBy() {
-	m.created_by = nil
-	delete(m.clearedFields, project.FieldCreatedBy)
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *ProjectMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *ProjectMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Project entity.
-// If the Project object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *ProjectMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *ProjectMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *ProjectMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Project entity.
-// If the Project object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *ProjectMutation) ResetUpdatedAt() {
-	m.updated_at = nil
+// ResetEndDate resets all changes to the "end_date" field.
+func (m *ProjectMutation) ResetEndDate() {
+	m.end_date = nil
+	delete(m.clearedFields, project.FieldEndDate)
 }
 
 // ClearTenant clears the "tenant" edge to the Tenant entity.
@@ -3891,6 +2103,33 @@ func (m *ProjectMutation) TenantIDs() (ids []uuid.UUID) {
 func (m *ProjectMutation) ResetTenant() {
 	m.tenant = nil
 	m.clearedtenant = false
+}
+
+// ClearManager clears the "manager" edge to the User entity.
+func (m *ProjectMutation) ClearManager() {
+	m.clearedmanager = true
+	m.clearedFields[project.FieldManagerID] = struct{}{}
+}
+
+// ManagerCleared reports if the "manager" edge to the User entity was cleared.
+func (m *ProjectMutation) ManagerCleared() bool {
+	return m.clearedmanager
+}
+
+// ManagerIDs returns the "manager" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ManagerID instead. It exists only for internal usage by the builders.
+func (m *ProjectMutation) ManagerIDs() (ids []uuid.UUID) {
+	if id := m.manager; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetManager resets all changes to the "manager" edge.
+func (m *ProjectMutation) ResetManager() {
+	m.manager = nil
+	m.clearedmanager = false
 }
 
 // AddMemberIDs adds the "members" edge to the ProjectMember entity by ids.
@@ -4035,9 +2274,18 @@ func (m *ProjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 10)
+	if m.created_at != nil {
+		fields = append(fields, project.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, project.FieldUpdatedAt)
+	}
 	if m.tenant != nil {
 		fields = append(fields, project.FieldTenantID)
+	}
+	if m.manager != nil {
+		fields = append(fields, project.FieldManagerID)
 	}
 	if m.name != nil {
 		fields = append(fields, project.FieldName)
@@ -4054,20 +2302,8 @@ func (m *ProjectMutation) Fields() []string {
 	if m.start_date != nil {
 		fields = append(fields, project.FieldStartDate)
 	}
-	if m.due_date != nil {
-		fields = append(fields, project.FieldDueDate)
-	}
-	if m.manager_id != nil {
-		fields = append(fields, project.FieldManagerID)
-	}
-	if m.created_by != nil {
-		fields = append(fields, project.FieldCreatedBy)
-	}
-	if m.created_at != nil {
-		fields = append(fields, project.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, project.FieldUpdatedAt)
+	if m.end_date != nil {
+		fields = append(fields, project.FieldEndDate)
 	}
 	return fields
 }
@@ -4077,8 +2313,14 @@ func (m *ProjectMutation) Fields() []string {
 // schema.
 func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case project.FieldCreatedAt:
+		return m.CreatedAt()
+	case project.FieldUpdatedAt:
+		return m.UpdatedAt()
 	case project.FieldTenantID:
 		return m.TenantID()
+	case project.FieldManagerID:
+		return m.ManagerID()
 	case project.FieldName:
 		return m.Name()
 	case project.FieldDescription:
@@ -4089,16 +2331,8 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 		return m.Priority()
 	case project.FieldStartDate:
 		return m.StartDate()
-	case project.FieldDueDate:
-		return m.DueDate()
-	case project.FieldManagerID:
-		return m.ManagerID()
-	case project.FieldCreatedBy:
-		return m.CreatedBy()
-	case project.FieldCreatedAt:
-		return m.CreatedAt()
-	case project.FieldUpdatedAt:
-		return m.UpdatedAt()
+	case project.FieldEndDate:
+		return m.EndDate()
 	}
 	return nil, false
 }
@@ -4108,8 +2342,14 @@ func (m *ProjectMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case project.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case project.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	case project.FieldTenantID:
 		return m.OldTenantID(ctx)
+	case project.FieldManagerID:
+		return m.OldManagerID(ctx)
 	case project.FieldName:
 		return m.OldName(ctx)
 	case project.FieldDescription:
@@ -4120,16 +2360,8 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldPriority(ctx)
 	case project.FieldStartDate:
 		return m.OldStartDate(ctx)
-	case project.FieldDueDate:
-		return m.OldDueDate(ctx)
-	case project.FieldManagerID:
-		return m.OldManagerID(ctx)
-	case project.FieldCreatedBy:
-		return m.OldCreatedBy(ctx)
-	case project.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case project.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
+	case project.FieldEndDate:
+		return m.OldEndDate(ctx)
 	}
 	return nil, fmt.Errorf("unknown Project field %s", name)
 }
@@ -4139,12 +2371,33 @@ func (m *ProjectMutation) OldField(ctx context.Context, name string) (ent.Value,
 // type.
 func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case project.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case project.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
 	case project.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTenantID(v)
+		return nil
+	case project.FieldManagerID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManagerID(v)
 		return nil
 	case project.FieldName:
 		v, ok := value.(string)
@@ -4181,40 +2434,12 @@ func (m *ProjectMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetStartDate(v)
 		return nil
-	case project.FieldDueDate:
+	case project.FieldEndDate:
 		v, ok := value.(time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetDueDate(v)
-		return nil
-	case project.FieldManagerID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetManagerID(v)
-		return nil
-	case project.FieldCreatedBy:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedBy(v)
-		return nil
-	case project.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case project.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
+		m.SetEndDate(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Project field %s", name)
@@ -4252,14 +2477,8 @@ func (m *ProjectMutation) ClearedFields() []string {
 	if m.FieldCleared(project.FieldStartDate) {
 		fields = append(fields, project.FieldStartDate)
 	}
-	if m.FieldCleared(project.FieldDueDate) {
-		fields = append(fields, project.FieldDueDate)
-	}
-	if m.FieldCleared(project.FieldManagerID) {
-		fields = append(fields, project.FieldManagerID)
-	}
-	if m.FieldCleared(project.FieldCreatedBy) {
-		fields = append(fields, project.FieldCreatedBy)
+	if m.FieldCleared(project.FieldEndDate) {
+		fields = append(fields, project.FieldEndDate)
 	}
 	return fields
 }
@@ -4281,14 +2500,8 @@ func (m *ProjectMutation) ClearField(name string) error {
 	case project.FieldStartDate:
 		m.ClearStartDate()
 		return nil
-	case project.FieldDueDate:
-		m.ClearDueDate()
-		return nil
-	case project.FieldManagerID:
-		m.ClearManagerID()
-		return nil
-	case project.FieldCreatedBy:
-		m.ClearCreatedBy()
+	case project.FieldEndDate:
+		m.ClearEndDate()
 		return nil
 	}
 	return fmt.Errorf("unknown Project nullable field %s", name)
@@ -4298,8 +2511,17 @@ func (m *ProjectMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *ProjectMutation) ResetField(name string) error {
 	switch name {
+	case project.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case project.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case project.FieldTenantID:
 		m.ResetTenantID()
+		return nil
+	case project.FieldManagerID:
+		m.ResetManagerID()
 		return nil
 	case project.FieldName:
 		m.ResetName()
@@ -4316,20 +2538,8 @@ func (m *ProjectMutation) ResetField(name string) error {
 	case project.FieldStartDate:
 		m.ResetStartDate()
 		return nil
-	case project.FieldDueDate:
-		m.ResetDueDate()
-		return nil
-	case project.FieldManagerID:
-		m.ResetManagerID()
-		return nil
-	case project.FieldCreatedBy:
-		m.ResetCreatedBy()
-		return nil
-	case project.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case project.FieldUpdatedAt:
-		m.ResetUpdatedAt()
+	case project.FieldEndDate:
+		m.ResetEndDate()
 		return nil
 	}
 	return fmt.Errorf("unknown Project field %s", name)
@@ -4337,9 +2547,12 @@ func (m *ProjectMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProjectMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.tenant != nil {
 		edges = append(edges, project.EdgeTenant)
+	}
+	if m.manager != nil {
+		edges = append(edges, project.EdgeManager)
 	}
 	if m.members != nil {
 		edges = append(edges, project.EdgeMembers)
@@ -4356,6 +2569,10 @@ func (m *ProjectMutation) AddedIDs(name string) []ent.Value {
 	switch name {
 	case project.EdgeTenant:
 		if id := m.tenant; id != nil {
+			return []ent.Value{*id}
+		}
+	case project.EdgeManager:
+		if id := m.manager; id != nil {
 			return []ent.Value{*id}
 		}
 	case project.EdgeMembers:
@@ -4376,7 +2593,7 @@ func (m *ProjectMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProjectMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.removedmembers != nil {
 		edges = append(edges, project.EdgeMembers)
 	}
@@ -4408,9 +2625,12 @@ func (m *ProjectMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProjectMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.clearedtenant {
 		edges = append(edges, project.EdgeTenant)
+	}
+	if m.clearedmanager {
+		edges = append(edges, project.EdgeManager)
 	}
 	if m.clearedmembers {
 		edges = append(edges, project.EdgeMembers)
@@ -4427,6 +2647,8 @@ func (m *ProjectMutation) EdgeCleared(name string) bool {
 	switch name {
 	case project.EdgeTenant:
 		return m.clearedtenant
+	case project.EdgeManager:
+		return m.clearedmanager
 	case project.EdgeMembers:
 		return m.clearedmembers
 	case project.EdgeTasks:
@@ -4442,6 +2664,9 @@ func (m *ProjectMutation) ClearEdge(name string) error {
 	case project.EdgeTenant:
 		m.ClearTenant()
 		return nil
+	case project.EdgeManager:
+		m.ClearManager()
+		return nil
 	}
 	return fmt.Errorf("unknown Project unique edge %s", name)
 }
@@ -4452,6 +2677,9 @@ func (m *ProjectMutation) ResetEdge(name string) error {
 	switch name {
 	case project.EdgeTenant:
 		m.ResetTenant()
+		return nil
+	case project.EdgeManager:
+		m.ResetManager()
 		return nil
 	case project.EdgeMembers:
 		m.ResetMembers()
@@ -4469,10 +2697,12 @@ type ProjectMemberMutation struct {
 	op              Op
 	typ             string
 	id              *uuid.UUID
-	tenant_id       *uuid.UUID
-	role_in_project *string
 	created_at      *time.Time
+	role_in_project *string
+	joined_at       *time.Time
 	clearedFields   map[string]struct{}
+	tenant          *uuid.UUID
+	clearedtenant   bool
 	project         *uuid.UUID
 	clearedproject  bool
 	user            *uuid.UUID
@@ -4586,14 +2816,50 @@ func (m *ProjectMemberMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *ProjectMemberMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ProjectMemberMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ProjectMember entity.
+// If the ProjectMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProjectMemberMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ProjectMemberMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *ProjectMemberMutation) SetTenantID(u uuid.UUID) {
-	m.tenant_id = &u
+	m.tenant = &u
 }
 
 // TenantID returns the value of the "tenant_id" field in the mutation.
 func (m *ProjectMemberMutation) TenantID() (r uuid.UUID, exists bool) {
-	v := m.tenant_id
+	v := m.tenant
 	if v == nil {
 		return
 	}
@@ -4619,7 +2885,7 @@ func (m *ProjectMemberMutation) OldTenantID(ctx context.Context) (v uuid.UUID, e
 
 // ResetTenantID resets all changes to the "tenant_id" field.
 func (m *ProjectMemberMutation) ResetTenantID() {
-	m.tenant_id = nil
+	m.tenant = nil
 }
 
 // SetProjectID sets the "project_id" field.
@@ -4730,40 +2996,67 @@ func (m *ProjectMemberMutation) ResetRoleInProject() {
 	m.role_in_project = nil
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *ProjectMemberMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
+// SetJoinedAt sets the "joined_at" field.
+func (m *ProjectMemberMutation) SetJoinedAt(t time.Time) {
+	m.joined_at = &t
 }
 
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *ProjectMemberMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
+// JoinedAt returns the value of the "joined_at" field in the mutation.
+func (m *ProjectMemberMutation) JoinedAt() (r time.Time, exists bool) {
+	v := m.joined_at
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldCreatedAt returns the old "created_at" field's value of the ProjectMember entity.
+// OldJoinedAt returns the old "joined_at" field's value of the ProjectMember entity.
 // If the ProjectMember object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProjectMemberMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+func (m *ProjectMemberMutation) OldJoinedAt(ctx context.Context) (v time.Time, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+		return v, errors.New("OldJoinedAt is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+		return v, errors.New("OldJoinedAt requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+		return v, fmt.Errorf("querying old value for OldJoinedAt: %w", err)
 	}
-	return oldValue.CreatedAt, nil
+	return oldValue.JoinedAt, nil
 }
 
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *ProjectMemberMutation) ResetCreatedAt() {
-	m.created_at = nil
+// ResetJoinedAt resets all changes to the "joined_at" field.
+func (m *ProjectMemberMutation) ResetJoinedAt() {
+	m.joined_at = nil
+}
+
+// ClearTenant clears the "tenant" edge to the Tenant entity.
+func (m *ProjectMemberMutation) ClearTenant() {
+	m.clearedtenant = true
+	m.clearedFields[projectmember.FieldTenantID] = struct{}{}
+}
+
+// TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
+func (m *ProjectMemberMutation) TenantCleared() bool {
+	return m.clearedtenant
+}
+
+// TenantIDs returns the "tenant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TenantID instead. It exists only for internal usage by the builders.
+func (m *ProjectMemberMutation) TenantIDs() (ids []uuid.UUID) {
+	if id := m.tenant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTenant resets all changes to the "tenant" edge.
+func (m *ProjectMemberMutation) ResetTenant() {
+	m.tenant = nil
+	m.clearedtenant = false
 }
 
 // ClearProject clears the "project" edge to the Project entity.
@@ -4854,8 +3147,11 @@ func (m *ProjectMemberMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProjectMemberMutation) Fields() []string {
-	fields := make([]string, 0, 5)
-	if m.tenant_id != nil {
+	fields := make([]string, 0, 6)
+	if m.created_at != nil {
+		fields = append(fields, projectmember.FieldCreatedAt)
+	}
+	if m.tenant != nil {
 		fields = append(fields, projectmember.FieldTenantID)
 	}
 	if m.project != nil {
@@ -4867,8 +3163,8 @@ func (m *ProjectMemberMutation) Fields() []string {
 	if m.role_in_project != nil {
 		fields = append(fields, projectmember.FieldRoleInProject)
 	}
-	if m.created_at != nil {
-		fields = append(fields, projectmember.FieldCreatedAt)
+	if m.joined_at != nil {
+		fields = append(fields, projectmember.FieldJoinedAt)
 	}
 	return fields
 }
@@ -4878,6 +3174,8 @@ func (m *ProjectMemberMutation) Fields() []string {
 // schema.
 func (m *ProjectMemberMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case projectmember.FieldCreatedAt:
+		return m.CreatedAt()
 	case projectmember.FieldTenantID:
 		return m.TenantID()
 	case projectmember.FieldProjectID:
@@ -4886,8 +3184,8 @@ func (m *ProjectMemberMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case projectmember.FieldRoleInProject:
 		return m.RoleInProject()
-	case projectmember.FieldCreatedAt:
-		return m.CreatedAt()
+	case projectmember.FieldJoinedAt:
+		return m.JoinedAt()
 	}
 	return nil, false
 }
@@ -4897,6 +3195,8 @@ func (m *ProjectMemberMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *ProjectMemberMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case projectmember.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
 	case projectmember.FieldTenantID:
 		return m.OldTenantID(ctx)
 	case projectmember.FieldProjectID:
@@ -4905,8 +3205,8 @@ func (m *ProjectMemberMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldUserID(ctx)
 	case projectmember.FieldRoleInProject:
 		return m.OldRoleInProject(ctx)
-	case projectmember.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
+	case projectmember.FieldJoinedAt:
+		return m.OldJoinedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown ProjectMember field %s", name)
 }
@@ -4916,6 +3216,13 @@ func (m *ProjectMemberMutation) OldField(ctx context.Context, name string) (ent.
 // type.
 func (m *ProjectMemberMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case projectmember.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
 	case projectmember.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -4944,12 +3251,12 @@ func (m *ProjectMemberMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRoleInProject(v)
 		return nil
-	case projectmember.FieldCreatedAt:
+	case projectmember.FieldJoinedAt:
 		v, ok := value.(time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetCreatedAt(v)
+		m.SetJoinedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ProjectMember field %s", name)
@@ -5000,6 +3307,9 @@ func (m *ProjectMemberMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *ProjectMemberMutation) ResetField(name string) error {
 	switch name {
+	case projectmember.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
 	case projectmember.FieldTenantID:
 		m.ResetTenantID()
 		return nil
@@ -5012,8 +3322,8 @@ func (m *ProjectMemberMutation) ResetField(name string) error {
 	case projectmember.FieldRoleInProject:
 		m.ResetRoleInProject()
 		return nil
-	case projectmember.FieldCreatedAt:
-		m.ResetCreatedAt()
+	case projectmember.FieldJoinedAt:
+		m.ResetJoinedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ProjectMember field %s", name)
@@ -5021,7 +3331,10 @@ func (m *ProjectMemberMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProjectMemberMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
+	if m.tenant != nil {
+		edges = append(edges, projectmember.EdgeTenant)
+	}
 	if m.project != nil {
 		edges = append(edges, projectmember.EdgeProject)
 	}
@@ -5035,6 +3348,10 @@ func (m *ProjectMemberMutation) AddedEdges() []string {
 // name in this mutation.
 func (m *ProjectMemberMutation) AddedIDs(name string) []ent.Value {
 	switch name {
+	case projectmember.EdgeTenant:
+		if id := m.tenant; id != nil {
+			return []ent.Value{*id}
+		}
 	case projectmember.EdgeProject:
 		if id := m.project; id != nil {
 			return []ent.Value{*id}
@@ -5049,7 +3366,7 @@ func (m *ProjectMemberMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProjectMemberMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	return edges
 }
 
@@ -5061,7 +3378,10 @@ func (m *ProjectMemberMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProjectMemberMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
+	if m.clearedtenant {
+		edges = append(edges, projectmember.EdgeTenant)
+	}
 	if m.clearedproject {
 		edges = append(edges, projectmember.EdgeProject)
 	}
@@ -5075,6 +3395,8 @@ func (m *ProjectMemberMutation) ClearedEdges() []string {
 // was cleared in this mutation.
 func (m *ProjectMemberMutation) EdgeCleared(name string) bool {
 	switch name {
+	case projectmember.EdgeTenant:
+		return m.clearedtenant
 	case projectmember.EdgeProject:
 		return m.clearedproject
 	case projectmember.EdgeUser:
@@ -5087,6 +3409,9 @@ func (m *ProjectMemberMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *ProjectMemberMutation) ClearEdge(name string) error {
 	switch name {
+	case projectmember.EdgeTenant:
+		m.ClearTenant()
+		return nil
 	case projectmember.EdgeProject:
 		m.ClearProject()
 		return nil
@@ -5101,6 +3426,9 @@ func (m *ProjectMemberMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *ProjectMemberMutation) ResetEdge(name string) error {
 	switch name {
+	case projectmember.EdgeTenant:
+		m.ResetTenant()
+		return nil
 	case projectmember.EdgeProject:
 		m.ResetProject()
 		return nil
@@ -5114,21 +3442,23 @@ func (m *ProjectMemberMutation) ResetEdge(name string) error {
 // SupportAccessGrantMutation represents an operation that mutates the SupportAccessGrant nodes in the graph.
 type SupportAccessGrantMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *uuid.UUID
-	granted_by    *uuid.UUID
-	granted_to    *uuid.UUID
-	reason        *string
-	expires_at    *time.Time
-	revoked_at    *time.Time
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	tenant        *uuid.UUID
-	clearedtenant bool
-	done          bool
-	oldValue      func(context.Context) (*SupportAccessGrant, error)
-	predicates    []predicate.SupportAccessGrant
+	op                    Op
+	typ                   string
+	id                    *uuid.UUID
+	reason                *string
+	expires_at            *time.Time
+	revoked_at            *time.Time
+	created_at            *time.Time
+	clearedFields         map[string]struct{}
+	tenant                *uuid.UUID
+	clearedtenant         bool
+	granting_user         *uuid.UUID
+	clearedgranting_user  bool
+	receiving_user        *uuid.UUID
+	clearedreceiving_user bool
+	done                  bool
+	oldValue              func(context.Context) (*SupportAccessGrant, error)
+	predicates            []predicate.SupportAccessGrant
 }
 
 var _ ent.Mutation = (*SupportAccessGrantMutation)(nil)
@@ -5273,12 +3603,12 @@ func (m *SupportAccessGrantMutation) ResetTenantID() {
 
 // SetGrantedBy sets the "granted_by" field.
 func (m *SupportAccessGrantMutation) SetGrantedBy(u uuid.UUID) {
-	m.granted_by = &u
+	m.granting_user = &u
 }
 
 // GrantedBy returns the value of the "granted_by" field in the mutation.
 func (m *SupportAccessGrantMutation) GrantedBy() (r uuid.UUID, exists bool) {
-	v := m.granted_by
+	v := m.granting_user
 	if v == nil {
 		return
 	}
@@ -5304,17 +3634,17 @@ func (m *SupportAccessGrantMutation) OldGrantedBy(ctx context.Context) (v uuid.U
 
 // ResetGrantedBy resets all changes to the "granted_by" field.
 func (m *SupportAccessGrantMutation) ResetGrantedBy() {
-	m.granted_by = nil
+	m.granting_user = nil
 }
 
 // SetGrantedTo sets the "granted_to" field.
 func (m *SupportAccessGrantMutation) SetGrantedTo(u uuid.UUID) {
-	m.granted_to = &u
+	m.receiving_user = &u
 }
 
 // GrantedTo returns the value of the "granted_to" field in the mutation.
 func (m *SupportAccessGrantMutation) GrantedTo() (r uuid.UUID, exists bool) {
-	v := m.granted_to
+	v := m.receiving_user
 	if v == nil {
 		return
 	}
@@ -5340,7 +3670,7 @@ func (m *SupportAccessGrantMutation) OldGrantedTo(ctx context.Context) (v uuid.U
 
 // ResetGrantedTo resets all changes to the "granted_to" field.
 func (m *SupportAccessGrantMutation) ResetGrantedTo() {
-	m.granted_to = nil
+	m.receiving_user = nil
 }
 
 // SetReason sets the "reason" field.
@@ -5527,6 +3857,86 @@ func (m *SupportAccessGrantMutation) ResetTenant() {
 	m.clearedtenant = false
 }
 
+// SetGrantingUserID sets the "granting_user" edge to the User entity by id.
+func (m *SupportAccessGrantMutation) SetGrantingUserID(id uuid.UUID) {
+	m.granting_user = &id
+}
+
+// ClearGrantingUser clears the "granting_user" edge to the User entity.
+func (m *SupportAccessGrantMutation) ClearGrantingUser() {
+	m.clearedgranting_user = true
+	m.clearedFields[supportaccessgrant.FieldGrantedBy] = struct{}{}
+}
+
+// GrantingUserCleared reports if the "granting_user" edge to the User entity was cleared.
+func (m *SupportAccessGrantMutation) GrantingUserCleared() bool {
+	return m.clearedgranting_user
+}
+
+// GrantingUserID returns the "granting_user" edge ID in the mutation.
+func (m *SupportAccessGrantMutation) GrantingUserID() (id uuid.UUID, exists bool) {
+	if m.granting_user != nil {
+		return *m.granting_user, true
+	}
+	return
+}
+
+// GrantingUserIDs returns the "granting_user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// GrantingUserID instead. It exists only for internal usage by the builders.
+func (m *SupportAccessGrantMutation) GrantingUserIDs() (ids []uuid.UUID) {
+	if id := m.granting_user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetGrantingUser resets all changes to the "granting_user" edge.
+func (m *SupportAccessGrantMutation) ResetGrantingUser() {
+	m.granting_user = nil
+	m.clearedgranting_user = false
+}
+
+// SetReceivingUserID sets the "receiving_user" edge to the User entity by id.
+func (m *SupportAccessGrantMutation) SetReceivingUserID(id uuid.UUID) {
+	m.receiving_user = &id
+}
+
+// ClearReceivingUser clears the "receiving_user" edge to the User entity.
+func (m *SupportAccessGrantMutation) ClearReceivingUser() {
+	m.clearedreceiving_user = true
+	m.clearedFields[supportaccessgrant.FieldGrantedTo] = struct{}{}
+}
+
+// ReceivingUserCleared reports if the "receiving_user" edge to the User entity was cleared.
+func (m *SupportAccessGrantMutation) ReceivingUserCleared() bool {
+	return m.clearedreceiving_user
+}
+
+// ReceivingUserID returns the "receiving_user" edge ID in the mutation.
+func (m *SupportAccessGrantMutation) ReceivingUserID() (id uuid.UUID, exists bool) {
+	if m.receiving_user != nil {
+		return *m.receiving_user, true
+	}
+	return
+}
+
+// ReceivingUserIDs returns the "receiving_user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReceivingUserID instead. It exists only for internal usage by the builders.
+func (m *SupportAccessGrantMutation) ReceivingUserIDs() (ids []uuid.UUID) {
+	if id := m.receiving_user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetReceivingUser resets all changes to the "receiving_user" edge.
+func (m *SupportAccessGrantMutation) ResetReceivingUser() {
+	m.receiving_user = nil
+	m.clearedreceiving_user = false
+}
+
 // Where appends a list predicates to the SupportAccessGrantMutation builder.
 func (m *SupportAccessGrantMutation) Where(ps ...predicate.SupportAccessGrant) {
 	m.predicates = append(m.predicates, ps...)
@@ -5565,10 +3975,10 @@ func (m *SupportAccessGrantMutation) Fields() []string {
 	if m.tenant != nil {
 		fields = append(fields, supportaccessgrant.FieldTenantID)
 	}
-	if m.granted_by != nil {
+	if m.granting_user != nil {
 		fields = append(fields, supportaccessgrant.FieldGrantedBy)
 	}
-	if m.granted_to != nil {
+	if m.receiving_user != nil {
 		fields = append(fields, supportaccessgrant.FieldGrantedTo)
 	}
 	if m.reason != nil {
@@ -5771,9 +4181,15 @@ func (m *SupportAccessGrantMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SupportAccessGrantMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 3)
 	if m.tenant != nil {
 		edges = append(edges, supportaccessgrant.EdgeTenant)
+	}
+	if m.granting_user != nil {
+		edges = append(edges, supportaccessgrant.EdgeGrantingUser)
+	}
+	if m.receiving_user != nil {
+		edges = append(edges, supportaccessgrant.EdgeReceivingUser)
 	}
 	return edges
 }
@@ -5786,13 +4202,21 @@ func (m *SupportAccessGrantMutation) AddedIDs(name string) []ent.Value {
 		if id := m.tenant; id != nil {
 			return []ent.Value{*id}
 		}
+	case supportaccessgrant.EdgeGrantingUser:
+		if id := m.granting_user; id != nil {
+			return []ent.Value{*id}
+		}
+	case supportaccessgrant.EdgeReceivingUser:
+		if id := m.receiving_user; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SupportAccessGrantMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 3)
 	return edges
 }
 
@@ -5804,9 +4228,15 @@ func (m *SupportAccessGrantMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SupportAccessGrantMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 3)
 	if m.clearedtenant {
 		edges = append(edges, supportaccessgrant.EdgeTenant)
+	}
+	if m.clearedgranting_user {
+		edges = append(edges, supportaccessgrant.EdgeGrantingUser)
+	}
+	if m.clearedreceiving_user {
+		edges = append(edges, supportaccessgrant.EdgeReceivingUser)
 	}
 	return edges
 }
@@ -5817,6 +4247,10 @@ func (m *SupportAccessGrantMutation) EdgeCleared(name string) bool {
 	switch name {
 	case supportaccessgrant.EdgeTenant:
 		return m.clearedtenant
+	case supportaccessgrant.EdgeGrantingUser:
+		return m.clearedgranting_user
+	case supportaccessgrant.EdgeReceivingUser:
+		return m.clearedreceiving_user
 	}
 	return false
 }
@@ -5827,6 +4261,12 @@ func (m *SupportAccessGrantMutation) ClearEdge(name string) error {
 	switch name {
 	case supportaccessgrant.EdgeTenant:
 		m.ClearTenant()
+		return nil
+	case supportaccessgrant.EdgeGrantingUser:
+		m.ClearGrantingUser()
+		return nil
+	case supportaccessgrant.EdgeReceivingUser:
+		m.ClearReceivingUser()
 		return nil
 	}
 	return fmt.Errorf("unknown SupportAccessGrant unique edge %s", name)
@@ -5839,6 +4279,12 @@ func (m *SupportAccessGrantMutation) ResetEdge(name string) error {
 	case supportaccessgrant.EdgeTenant:
 		m.ResetTenant()
 		return nil
+	case supportaccessgrant.EdgeGrantingUser:
+		m.ResetGrantingUser()
+		return nil
+	case supportaccessgrant.EdgeReceivingUser:
+		m.ResetReceivingUser()
+		return nil
 	}
 	return fmt.Errorf("unknown SupportAccessGrant edge %s", name)
 }
@@ -5849,20 +4295,22 @@ type TaskMutation struct {
 	op                 Op
 	typ                string
 	id                 *uuid.UUID
+	created_at         *time.Time
+	updated_at         *time.Time
 	title              *string
 	description        *string
 	status             *task.Status
 	priority           *task.Priority
-	assignee_id        *uuid.UUID
-	created_by         *uuid.UUID
 	due_date           *time.Time
-	created_at         *time.Time
-	updated_at         *time.Time
 	clearedFields      map[string]struct{}
 	tenant             *uuid.UUID
 	clearedtenant      bool
 	project            *uuid.UUID
 	clearedproject     bool
+	assignee           *uuid.UUID
+	clearedassignee    bool
+	creator            *uuid.UUID
+	clearedcreator     bool
 	comments           map[uuid.UUID]struct{}
 	removedcomments    map[uuid.UUID]struct{}
 	clearedcomments    bool
@@ -5978,6 +4426,78 @@ func (m *TaskMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *TaskMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TaskMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TaskMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *TaskMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *TaskMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *TaskMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *TaskMutation) SetTenantID(u uuid.UUID) {
 	m.tenant = &u
@@ -6048,6 +4568,91 @@ func (m *TaskMutation) OldProjectID(ctx context.Context) (v uuid.UUID, err error
 // ResetProjectID resets all changes to the "project_id" field.
 func (m *TaskMutation) ResetProjectID() {
 	m.project = nil
+}
+
+// SetAssigneeID sets the "assignee_id" field.
+func (m *TaskMutation) SetAssigneeID(u uuid.UUID) {
+	m.assignee = &u
+}
+
+// AssigneeID returns the value of the "assignee_id" field in the mutation.
+func (m *TaskMutation) AssigneeID() (r uuid.UUID, exists bool) {
+	v := m.assignee
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAssigneeID returns the old "assignee_id" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldAssigneeID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAssigneeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAssigneeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAssigneeID: %w", err)
+	}
+	return oldValue.AssigneeID, nil
+}
+
+// ClearAssigneeID clears the value of the "assignee_id" field.
+func (m *TaskMutation) ClearAssigneeID() {
+	m.assignee = nil
+	m.clearedFields[task.FieldAssigneeID] = struct{}{}
+}
+
+// AssigneeIDCleared returns if the "assignee_id" field was cleared in this mutation.
+func (m *TaskMutation) AssigneeIDCleared() bool {
+	_, ok := m.clearedFields[task.FieldAssigneeID]
+	return ok
+}
+
+// ResetAssigneeID resets all changes to the "assignee_id" field.
+func (m *TaskMutation) ResetAssigneeID() {
+	m.assignee = nil
+	delete(m.clearedFields, task.FieldAssigneeID)
+}
+
+// SetCreatedByID sets the "created_by_id" field.
+func (m *TaskMutation) SetCreatedByID(u uuid.UUID) {
+	m.creator = &u
+}
+
+// CreatedByID returns the value of the "created_by_id" field in the mutation.
+func (m *TaskMutation) CreatedByID() (r uuid.UUID, exists bool) {
+	v := m.creator
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedByID returns the old "created_by_id" field's value of the Task entity.
+// If the Task object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskMutation) OldCreatedByID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedByID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedByID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedByID: %w", err)
+	}
+	return oldValue.CreatedByID, nil
+}
+
+// ResetCreatedByID resets all changes to the "created_by_id" field.
+func (m *TaskMutation) ResetCreatedByID() {
+	m.creator = nil
 }
 
 // SetTitle sets the "title" field.
@@ -6207,104 +4812,6 @@ func (m *TaskMutation) ResetPriority() {
 	m.priority = nil
 }
 
-// SetAssigneeID sets the "assignee_id" field.
-func (m *TaskMutation) SetAssigneeID(u uuid.UUID) {
-	m.assignee_id = &u
-}
-
-// AssigneeID returns the value of the "assignee_id" field in the mutation.
-func (m *TaskMutation) AssigneeID() (r uuid.UUID, exists bool) {
-	v := m.assignee_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAssigneeID returns the old "assignee_id" field's value of the Task entity.
-// If the Task object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TaskMutation) OldAssigneeID(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAssigneeID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAssigneeID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAssigneeID: %w", err)
-	}
-	return oldValue.AssigneeID, nil
-}
-
-// ClearAssigneeID clears the value of the "assignee_id" field.
-func (m *TaskMutation) ClearAssigneeID() {
-	m.assignee_id = nil
-	m.clearedFields[task.FieldAssigneeID] = struct{}{}
-}
-
-// AssigneeIDCleared returns if the "assignee_id" field was cleared in this mutation.
-func (m *TaskMutation) AssigneeIDCleared() bool {
-	_, ok := m.clearedFields[task.FieldAssigneeID]
-	return ok
-}
-
-// ResetAssigneeID resets all changes to the "assignee_id" field.
-func (m *TaskMutation) ResetAssigneeID() {
-	m.assignee_id = nil
-	delete(m.clearedFields, task.FieldAssigneeID)
-}
-
-// SetCreatedBy sets the "created_by" field.
-func (m *TaskMutation) SetCreatedBy(u uuid.UUID) {
-	m.created_by = &u
-}
-
-// CreatedBy returns the value of the "created_by" field in the mutation.
-func (m *TaskMutation) CreatedBy() (r uuid.UUID, exists bool) {
-	v := m.created_by
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedBy returns the old "created_by" field's value of the Task entity.
-// If the Task object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TaskMutation) OldCreatedBy(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
-	}
-	return oldValue.CreatedBy, nil
-}
-
-// ClearCreatedBy clears the value of the "created_by" field.
-func (m *TaskMutation) ClearCreatedBy() {
-	m.created_by = nil
-	m.clearedFields[task.FieldCreatedBy] = struct{}{}
-}
-
-// CreatedByCleared returns if the "created_by" field was cleared in this mutation.
-func (m *TaskMutation) CreatedByCleared() bool {
-	_, ok := m.clearedFields[task.FieldCreatedBy]
-	return ok
-}
-
-// ResetCreatedBy resets all changes to the "created_by" field.
-func (m *TaskMutation) ResetCreatedBy() {
-	m.created_by = nil
-	delete(m.clearedFields, task.FieldCreatedBy)
-}
-
 // SetDueDate sets the "due_date" field.
 func (m *TaskMutation) SetDueDate(t time.Time) {
 	m.due_date = &t
@@ -6352,78 +4859,6 @@ func (m *TaskMutation) DueDateCleared() bool {
 func (m *TaskMutation) ResetDueDate() {
 	m.due_date = nil
 	delete(m.clearedFields, task.FieldDueDate)
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *TaskMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *TaskMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Task entity.
-// If the Task object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TaskMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *TaskMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *TaskMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *TaskMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Task entity.
-// If the Task object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TaskMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *TaskMutation) ResetUpdatedAt() {
-	m.updated_at = nil
 }
 
 // ClearTenant clears the "tenant" edge to the Tenant entity.
@@ -6480,7 +4915,74 @@ func (m *TaskMutation) ResetProject() {
 	m.clearedproject = false
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by ids.
+// ClearAssignee clears the "assignee" edge to the User entity.
+func (m *TaskMutation) ClearAssignee() {
+	m.clearedassignee = true
+	m.clearedFields[task.FieldAssigneeID] = struct{}{}
+}
+
+// AssigneeCleared reports if the "assignee" edge to the User entity was cleared.
+func (m *TaskMutation) AssigneeCleared() bool {
+	return m.AssigneeIDCleared() || m.clearedassignee
+}
+
+// AssigneeIDs returns the "assignee" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AssigneeID instead. It exists only for internal usage by the builders.
+func (m *TaskMutation) AssigneeIDs() (ids []uuid.UUID) {
+	if id := m.assignee; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAssignee resets all changes to the "assignee" edge.
+func (m *TaskMutation) ResetAssignee() {
+	m.assignee = nil
+	m.clearedassignee = false
+}
+
+// SetCreatorID sets the "creator" edge to the User entity by id.
+func (m *TaskMutation) SetCreatorID(id uuid.UUID) {
+	m.creator = &id
+}
+
+// ClearCreator clears the "creator" edge to the User entity.
+func (m *TaskMutation) ClearCreator() {
+	m.clearedcreator = true
+	m.clearedFields[task.FieldCreatedByID] = struct{}{}
+}
+
+// CreatorCleared reports if the "creator" edge to the User entity was cleared.
+func (m *TaskMutation) CreatorCleared() bool {
+	return m.clearedcreator
+}
+
+// CreatorID returns the "creator" edge ID in the mutation.
+func (m *TaskMutation) CreatorID() (id uuid.UUID, exists bool) {
+	if m.creator != nil {
+		return *m.creator, true
+	}
+	return
+}
+
+// CreatorIDs returns the "creator" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreatorID instead. It exists only for internal usage by the builders.
+func (m *TaskMutation) CreatorIDs() (ids []uuid.UUID) {
+	if id := m.creator; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreator resets all changes to the "creator" edge.
+func (m *TaskMutation) ResetCreator() {
+	m.creator = nil
+	m.clearedcreator = false
+}
+
+// AddCommentIDs adds the "comments" edge to the TaskComment entity by ids.
 func (m *TaskMutation) AddCommentIDs(ids ...uuid.UUID) {
 	if m.comments == nil {
 		m.comments = make(map[uuid.UUID]struct{})
@@ -6490,17 +4992,17 @@ func (m *TaskMutation) AddCommentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// ClearComments clears the "comments" edge to the Comment entity.
+// ClearComments clears the "comments" edge to the TaskComment entity.
 func (m *TaskMutation) ClearComments() {
 	m.clearedcomments = true
 }
 
-// CommentsCleared reports if the "comments" edge to the Comment entity was cleared.
+// CommentsCleared reports if the "comments" edge to the TaskComment entity was cleared.
 func (m *TaskMutation) CommentsCleared() bool {
 	return m.clearedcomments
 }
 
-// RemoveCommentIDs removes the "comments" edge to the Comment entity by IDs.
+// RemoveCommentIDs removes the "comments" edge to the TaskComment entity by IDs.
 func (m *TaskMutation) RemoveCommentIDs(ids ...uuid.UUID) {
 	if m.removedcomments == nil {
 		m.removedcomments = make(map[uuid.UUID]struct{})
@@ -6511,7 +5013,7 @@ func (m *TaskMutation) RemoveCommentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// RemovedComments returns the removed IDs of the "comments" edge to the Comment entity.
+// RemovedComments returns the removed IDs of the "comments" edge to the TaskComment entity.
 func (m *TaskMutation) RemovedCommentsIDs() (ids []uuid.UUID) {
 	for id := range m.removedcomments {
 		ids = append(ids, id)
@@ -6534,7 +5036,7 @@ func (m *TaskMutation) ResetComments() {
 	m.removedcomments = nil
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by ids.
+// AddAttachmentIDs adds the "attachments" edge to the TaskAttachment entity by ids.
 func (m *TaskMutation) AddAttachmentIDs(ids ...uuid.UUID) {
 	if m.attachments == nil {
 		m.attachments = make(map[uuid.UUID]struct{})
@@ -6544,17 +5046,17 @@ func (m *TaskMutation) AddAttachmentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// ClearAttachments clears the "attachments" edge to the Attachment entity.
+// ClearAttachments clears the "attachments" edge to the TaskAttachment entity.
 func (m *TaskMutation) ClearAttachments() {
 	m.clearedattachments = true
 }
 
-// AttachmentsCleared reports if the "attachments" edge to the Attachment entity was cleared.
+// AttachmentsCleared reports if the "attachments" edge to the TaskAttachment entity was cleared.
 func (m *TaskMutation) AttachmentsCleared() bool {
 	return m.clearedattachments
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to the Attachment entity by IDs.
+// RemoveAttachmentIDs removes the "attachments" edge to the TaskAttachment entity by IDs.
 func (m *TaskMutation) RemoveAttachmentIDs(ids ...uuid.UUID) {
 	if m.removedattachments == nil {
 		m.removedattachments = make(map[uuid.UUID]struct{})
@@ -6565,7 +5067,7 @@ func (m *TaskMutation) RemoveAttachmentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// RemovedAttachments returns the removed IDs of the "attachments" edge to the Attachment entity.
+// RemovedAttachments returns the removed IDs of the "attachments" edge to the TaskAttachment entity.
 func (m *TaskMutation) RemovedAttachmentsIDs() (ids []uuid.UUID) {
 	for id := range m.removedattachments {
 		ids = append(ids, id)
@@ -6623,11 +5125,23 @@ func (m *TaskMutation) Type() string {
 // AddedFields().
 func (m *TaskMutation) Fields() []string {
 	fields := make([]string, 0, 11)
+	if m.created_at != nil {
+		fields = append(fields, task.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, task.FieldUpdatedAt)
+	}
 	if m.tenant != nil {
 		fields = append(fields, task.FieldTenantID)
 	}
 	if m.project != nil {
 		fields = append(fields, task.FieldProjectID)
+	}
+	if m.assignee != nil {
+		fields = append(fields, task.FieldAssigneeID)
+	}
+	if m.creator != nil {
+		fields = append(fields, task.FieldCreatedByID)
 	}
 	if m.title != nil {
 		fields = append(fields, task.FieldTitle)
@@ -6641,20 +5155,8 @@ func (m *TaskMutation) Fields() []string {
 	if m.priority != nil {
 		fields = append(fields, task.FieldPriority)
 	}
-	if m.assignee_id != nil {
-		fields = append(fields, task.FieldAssigneeID)
-	}
-	if m.created_by != nil {
-		fields = append(fields, task.FieldCreatedBy)
-	}
 	if m.due_date != nil {
 		fields = append(fields, task.FieldDueDate)
-	}
-	if m.created_at != nil {
-		fields = append(fields, task.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, task.FieldUpdatedAt)
 	}
 	return fields
 }
@@ -6664,10 +5166,18 @@ func (m *TaskMutation) Fields() []string {
 // schema.
 func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case task.FieldCreatedAt:
+		return m.CreatedAt()
+	case task.FieldUpdatedAt:
+		return m.UpdatedAt()
 	case task.FieldTenantID:
 		return m.TenantID()
 	case task.FieldProjectID:
 		return m.ProjectID()
+	case task.FieldAssigneeID:
+		return m.AssigneeID()
+	case task.FieldCreatedByID:
+		return m.CreatedByID()
 	case task.FieldTitle:
 		return m.Title()
 	case task.FieldDescription:
@@ -6676,16 +5186,8 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case task.FieldPriority:
 		return m.Priority()
-	case task.FieldAssigneeID:
-		return m.AssigneeID()
-	case task.FieldCreatedBy:
-		return m.CreatedBy()
 	case task.FieldDueDate:
 		return m.DueDate()
-	case task.FieldCreatedAt:
-		return m.CreatedAt()
-	case task.FieldUpdatedAt:
-		return m.UpdatedAt()
 	}
 	return nil, false
 }
@@ -6695,10 +5197,18 @@ func (m *TaskMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case task.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case task.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	case task.FieldTenantID:
 		return m.OldTenantID(ctx)
 	case task.FieldProjectID:
 		return m.OldProjectID(ctx)
+	case task.FieldAssigneeID:
+		return m.OldAssigneeID(ctx)
+	case task.FieldCreatedByID:
+		return m.OldCreatedByID(ctx)
 	case task.FieldTitle:
 		return m.OldTitle(ctx)
 	case task.FieldDescription:
@@ -6707,16 +5217,8 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldStatus(ctx)
 	case task.FieldPriority:
 		return m.OldPriority(ctx)
-	case task.FieldAssigneeID:
-		return m.OldAssigneeID(ctx)
-	case task.FieldCreatedBy:
-		return m.OldCreatedBy(ctx)
 	case task.FieldDueDate:
 		return m.OldDueDate(ctx)
-	case task.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case task.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Task field %s", name)
 }
@@ -6726,6 +5228,20 @@ func (m *TaskMutation) OldField(ctx context.Context, name string) (ent.Value, er
 // type.
 func (m *TaskMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case task.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case task.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
 	case task.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -6739,6 +5255,20 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetProjectID(v)
+		return nil
+	case task.FieldAssigneeID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAssigneeID(v)
+		return nil
+	case task.FieldCreatedByID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedByID(v)
 		return nil
 	case task.FieldTitle:
 		v, ok := value.(string)
@@ -6768,40 +5298,12 @@ func (m *TaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPriority(v)
 		return nil
-	case task.FieldAssigneeID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAssigneeID(v)
-		return nil
-	case task.FieldCreatedBy:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedBy(v)
-		return nil
 	case task.FieldDueDate:
 		v, ok := value.(time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDueDate(v)
-		return nil
-	case task.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case task.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Task field %s", name)
@@ -6833,14 +5335,11 @@ func (m *TaskMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *TaskMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(task.FieldDescription) {
-		fields = append(fields, task.FieldDescription)
-	}
 	if m.FieldCleared(task.FieldAssigneeID) {
 		fields = append(fields, task.FieldAssigneeID)
 	}
-	if m.FieldCleared(task.FieldCreatedBy) {
-		fields = append(fields, task.FieldCreatedBy)
+	if m.FieldCleared(task.FieldDescription) {
+		fields = append(fields, task.FieldDescription)
 	}
 	if m.FieldCleared(task.FieldDueDate) {
 		fields = append(fields, task.FieldDueDate)
@@ -6859,14 +5358,11 @@ func (m *TaskMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *TaskMutation) ClearField(name string) error {
 	switch name {
-	case task.FieldDescription:
-		m.ClearDescription()
-		return nil
 	case task.FieldAssigneeID:
 		m.ClearAssigneeID()
 		return nil
-	case task.FieldCreatedBy:
-		m.ClearCreatedBy()
+	case task.FieldDescription:
+		m.ClearDescription()
 		return nil
 	case task.FieldDueDate:
 		m.ClearDueDate()
@@ -6879,11 +5375,23 @@ func (m *TaskMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *TaskMutation) ResetField(name string) error {
 	switch name {
+	case task.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case task.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case task.FieldTenantID:
 		m.ResetTenantID()
 		return nil
 	case task.FieldProjectID:
 		m.ResetProjectID()
+		return nil
+	case task.FieldAssigneeID:
+		m.ResetAssigneeID()
+		return nil
+	case task.FieldCreatedByID:
+		m.ResetCreatedByID()
 		return nil
 	case task.FieldTitle:
 		m.ResetTitle()
@@ -6897,20 +5405,8 @@ func (m *TaskMutation) ResetField(name string) error {
 	case task.FieldPriority:
 		m.ResetPriority()
 		return nil
-	case task.FieldAssigneeID:
-		m.ResetAssigneeID()
-		return nil
-	case task.FieldCreatedBy:
-		m.ResetCreatedBy()
-		return nil
 	case task.FieldDueDate:
 		m.ResetDueDate()
-		return nil
-	case task.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case task.FieldUpdatedAt:
-		m.ResetUpdatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Task field %s", name)
@@ -6918,12 +5414,18 @@ func (m *TaskMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *TaskMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 6)
 	if m.tenant != nil {
 		edges = append(edges, task.EdgeTenant)
 	}
 	if m.project != nil {
 		edges = append(edges, task.EdgeProject)
+	}
+	if m.assignee != nil {
+		edges = append(edges, task.EdgeAssignee)
+	}
+	if m.creator != nil {
+		edges = append(edges, task.EdgeCreator)
 	}
 	if m.comments != nil {
 		edges = append(edges, task.EdgeComments)
@@ -6946,6 +5448,14 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 		if id := m.project; id != nil {
 			return []ent.Value{*id}
 		}
+	case task.EdgeAssignee:
+		if id := m.assignee; id != nil {
+			return []ent.Value{*id}
+		}
+	case task.EdgeCreator:
+		if id := m.creator; id != nil {
+			return []ent.Value{*id}
+		}
 	case task.EdgeComments:
 		ids := make([]ent.Value, 0, len(m.comments))
 		for id := range m.comments {
@@ -6964,7 +5474,7 @@ func (m *TaskMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *TaskMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 6)
 	if m.removedcomments != nil {
 		edges = append(edges, task.EdgeComments)
 	}
@@ -6996,12 +5506,18 @@ func (m *TaskMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *TaskMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 6)
 	if m.clearedtenant {
 		edges = append(edges, task.EdgeTenant)
 	}
 	if m.clearedproject {
 		edges = append(edges, task.EdgeProject)
+	}
+	if m.clearedassignee {
+		edges = append(edges, task.EdgeAssignee)
+	}
+	if m.clearedcreator {
+		edges = append(edges, task.EdgeCreator)
 	}
 	if m.clearedcomments {
 		edges = append(edges, task.EdgeComments)
@@ -7020,6 +5536,10 @@ func (m *TaskMutation) EdgeCleared(name string) bool {
 		return m.clearedtenant
 	case task.EdgeProject:
 		return m.clearedproject
+	case task.EdgeAssignee:
+		return m.clearedassignee
+	case task.EdgeCreator:
+		return m.clearedcreator
 	case task.EdgeComments:
 		return m.clearedcomments
 	case task.EdgeAttachments:
@@ -7038,6 +5558,12 @@ func (m *TaskMutation) ClearEdge(name string) error {
 	case task.EdgeProject:
 		m.ClearProject()
 		return nil
+	case task.EdgeAssignee:
+		m.ClearAssignee()
+		return nil
+	case task.EdgeCreator:
+		m.ClearCreator()
+		return nil
 	}
 	return fmt.Errorf("unknown Task unique edge %s", name)
 }
@@ -7052,6 +5578,12 @@ func (m *TaskMutation) ResetEdge(name string) error {
 	case task.EdgeProject:
 		m.ResetProject()
 		return nil
+	case task.EdgeAssignee:
+		m.ResetAssignee()
+		return nil
+	case task.EdgeCreator:
+		m.ResetCreator()
+		return nil
 	case task.EdgeComments:
 		m.ResetComments()
 		return nil
@@ -7062,19 +5594,1617 @@ func (m *TaskMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Task edge %s", name)
 }
 
+// TaskAttachmentMutation represents an operation that mutates the TaskAttachment nodes in the graph.
+type TaskAttachmentMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *uuid.UUID
+	created_at      *time.Time
+	file_name       *string
+	storage_path    *string
+	mime_type       *string
+	size_bytes      *int64
+	addsize_bytes   *int64
+	clearedFields   map[string]struct{}
+	tenant          *uuid.UUID
+	clearedtenant   bool
+	task            *uuid.UUID
+	clearedtask     bool
+	uploader        *uuid.UUID
+	cleareduploader bool
+	done            bool
+	oldValue        func(context.Context) (*TaskAttachment, error)
+	predicates      []predicate.TaskAttachment
+}
+
+var _ ent.Mutation = (*TaskAttachmentMutation)(nil)
+
+// taskattachmentOption allows management of the mutation configuration using functional options.
+type taskattachmentOption func(*TaskAttachmentMutation)
+
+// newTaskAttachmentMutation creates new mutation for the TaskAttachment entity.
+func newTaskAttachmentMutation(c config, op Op, opts ...taskattachmentOption) *TaskAttachmentMutation {
+	m := &TaskAttachmentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTaskAttachment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTaskAttachmentID sets the ID field of the mutation.
+func withTaskAttachmentID(id uuid.UUID) taskattachmentOption {
+	return func(m *TaskAttachmentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TaskAttachment
+		)
+		m.oldValue = func(ctx context.Context) (*TaskAttachment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TaskAttachment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTaskAttachment sets the old TaskAttachment of the mutation.
+func withTaskAttachment(node *TaskAttachment) taskattachmentOption {
+	return func(m *TaskAttachmentMutation) {
+		m.oldValue = func(context.Context) (*TaskAttachment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TaskAttachmentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TaskAttachmentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TaskAttachment entities.
+func (m *TaskAttachmentMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TaskAttachmentMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TaskAttachmentMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TaskAttachment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TaskAttachmentMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TaskAttachmentMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TaskAttachmentMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetTenantID sets the "tenant_id" field.
+func (m *TaskAttachmentMutation) SetTenantID(u uuid.UUID) {
+	m.tenant = &u
+}
+
+// TenantID returns the value of the "tenant_id" field in the mutation.
+func (m *TaskAttachmentMutation) TenantID() (r uuid.UUID, exists bool) {
+	v := m.tenant
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTenantID returns the old "tenant_id" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTenantID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTenantID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTenantID: %w", err)
+	}
+	return oldValue.TenantID, nil
+}
+
+// ResetTenantID resets all changes to the "tenant_id" field.
+func (m *TaskAttachmentMutation) ResetTenantID() {
+	m.tenant = nil
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *TaskAttachmentMutation) SetTaskID(u uuid.UUID) {
+	m.task = &u
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *TaskAttachmentMutation) TaskID() (r uuid.UUID, exists bool) {
+	v := m.task
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldTaskID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *TaskAttachmentMutation) ResetTaskID() {
+	m.task = nil
+}
+
+// SetUploadedByID sets the "uploaded_by_id" field.
+func (m *TaskAttachmentMutation) SetUploadedByID(u uuid.UUID) {
+	m.uploader = &u
+}
+
+// UploadedByID returns the value of the "uploaded_by_id" field in the mutation.
+func (m *TaskAttachmentMutation) UploadedByID() (r uuid.UUID, exists bool) {
+	v := m.uploader
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUploadedByID returns the old "uploaded_by_id" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldUploadedByID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUploadedByID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUploadedByID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUploadedByID: %w", err)
+	}
+	return oldValue.UploadedByID, nil
+}
+
+// ResetUploadedByID resets all changes to the "uploaded_by_id" field.
+func (m *TaskAttachmentMutation) ResetUploadedByID() {
+	m.uploader = nil
+}
+
+// SetFileName sets the "file_name" field.
+func (m *TaskAttachmentMutation) SetFileName(s string) {
+	m.file_name = &s
+}
+
+// FileName returns the value of the "file_name" field in the mutation.
+func (m *TaskAttachmentMutation) FileName() (r string, exists bool) {
+	v := m.file_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFileName returns the old "file_name" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldFileName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFileName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFileName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFileName: %w", err)
+	}
+	return oldValue.FileName, nil
+}
+
+// ResetFileName resets all changes to the "file_name" field.
+func (m *TaskAttachmentMutation) ResetFileName() {
+	m.file_name = nil
+}
+
+// SetStoragePath sets the "storage_path" field.
+func (m *TaskAttachmentMutation) SetStoragePath(s string) {
+	m.storage_path = &s
+}
+
+// StoragePath returns the value of the "storage_path" field in the mutation.
+func (m *TaskAttachmentMutation) StoragePath() (r string, exists bool) {
+	v := m.storage_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStoragePath returns the old "storage_path" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldStoragePath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStoragePath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStoragePath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStoragePath: %w", err)
+	}
+	return oldValue.StoragePath, nil
+}
+
+// ResetStoragePath resets all changes to the "storage_path" field.
+func (m *TaskAttachmentMutation) ResetStoragePath() {
+	m.storage_path = nil
+}
+
+// SetMimeType sets the "mime_type" field.
+func (m *TaskAttachmentMutation) SetMimeType(s string) {
+	m.mime_type = &s
+}
+
+// MimeType returns the value of the "mime_type" field in the mutation.
+func (m *TaskAttachmentMutation) MimeType() (r string, exists bool) {
+	v := m.mime_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMimeType returns the old "mime_type" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldMimeType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMimeType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMimeType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMimeType: %w", err)
+	}
+	return oldValue.MimeType, nil
+}
+
+// ResetMimeType resets all changes to the "mime_type" field.
+func (m *TaskAttachmentMutation) ResetMimeType() {
+	m.mime_type = nil
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *TaskAttachmentMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *TaskAttachmentMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the TaskAttachment entity.
+// If the TaskAttachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskAttachmentMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *TaskAttachmentMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *TaskAttachmentMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *TaskAttachmentMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
+// ClearTenant clears the "tenant" edge to the Tenant entity.
+func (m *TaskAttachmentMutation) ClearTenant() {
+	m.clearedtenant = true
+	m.clearedFields[taskattachment.FieldTenantID] = struct{}{}
+}
+
+// TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
+func (m *TaskAttachmentMutation) TenantCleared() bool {
+	return m.clearedtenant
+}
+
+// TenantIDs returns the "tenant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TenantID instead. It exists only for internal usage by the builders.
+func (m *TaskAttachmentMutation) TenantIDs() (ids []uuid.UUID) {
+	if id := m.tenant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTenant resets all changes to the "tenant" edge.
+func (m *TaskAttachmentMutation) ResetTenant() {
+	m.tenant = nil
+	m.clearedtenant = false
+}
+
+// ClearTask clears the "task" edge to the Task entity.
+func (m *TaskAttachmentMutation) ClearTask() {
+	m.clearedtask = true
+	m.clearedFields[taskattachment.FieldTaskID] = struct{}{}
+}
+
+// TaskCleared reports if the "task" edge to the Task entity was cleared.
+func (m *TaskAttachmentMutation) TaskCleared() bool {
+	return m.clearedtask
+}
+
+// TaskIDs returns the "task" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TaskID instead. It exists only for internal usage by the builders.
+func (m *TaskAttachmentMutation) TaskIDs() (ids []uuid.UUID) {
+	if id := m.task; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTask resets all changes to the "task" edge.
+func (m *TaskAttachmentMutation) ResetTask() {
+	m.task = nil
+	m.clearedtask = false
+}
+
+// SetUploaderID sets the "uploader" edge to the User entity by id.
+func (m *TaskAttachmentMutation) SetUploaderID(id uuid.UUID) {
+	m.uploader = &id
+}
+
+// ClearUploader clears the "uploader" edge to the User entity.
+func (m *TaskAttachmentMutation) ClearUploader() {
+	m.cleareduploader = true
+	m.clearedFields[taskattachment.FieldUploadedByID] = struct{}{}
+}
+
+// UploaderCleared reports if the "uploader" edge to the User entity was cleared.
+func (m *TaskAttachmentMutation) UploaderCleared() bool {
+	return m.cleareduploader
+}
+
+// UploaderID returns the "uploader" edge ID in the mutation.
+func (m *TaskAttachmentMutation) UploaderID() (id uuid.UUID, exists bool) {
+	if m.uploader != nil {
+		return *m.uploader, true
+	}
+	return
+}
+
+// UploaderIDs returns the "uploader" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UploaderID instead. It exists only for internal usage by the builders.
+func (m *TaskAttachmentMutation) UploaderIDs() (ids []uuid.UUID) {
+	if id := m.uploader; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUploader resets all changes to the "uploader" edge.
+func (m *TaskAttachmentMutation) ResetUploader() {
+	m.uploader = nil
+	m.cleareduploader = false
+}
+
+// Where appends a list predicates to the TaskAttachmentMutation builder.
+func (m *TaskAttachmentMutation) Where(ps ...predicate.TaskAttachment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TaskAttachmentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TaskAttachmentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TaskAttachment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TaskAttachmentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TaskAttachmentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TaskAttachment).
+func (m *TaskAttachmentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TaskAttachmentMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.created_at != nil {
+		fields = append(fields, taskattachment.FieldCreatedAt)
+	}
+	if m.tenant != nil {
+		fields = append(fields, taskattachment.FieldTenantID)
+	}
+	if m.task != nil {
+		fields = append(fields, taskattachment.FieldTaskID)
+	}
+	if m.uploader != nil {
+		fields = append(fields, taskattachment.FieldUploadedByID)
+	}
+	if m.file_name != nil {
+		fields = append(fields, taskattachment.FieldFileName)
+	}
+	if m.storage_path != nil {
+		fields = append(fields, taskattachment.FieldStoragePath)
+	}
+	if m.mime_type != nil {
+		fields = append(fields, taskattachment.FieldMimeType)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, taskattachment.FieldSizeBytes)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TaskAttachmentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case taskattachment.FieldCreatedAt:
+		return m.CreatedAt()
+	case taskattachment.FieldTenantID:
+		return m.TenantID()
+	case taskattachment.FieldTaskID:
+		return m.TaskID()
+	case taskattachment.FieldUploadedByID:
+		return m.UploadedByID()
+	case taskattachment.FieldFileName:
+		return m.FileName()
+	case taskattachment.FieldStoragePath:
+		return m.StoragePath()
+	case taskattachment.FieldMimeType:
+		return m.MimeType()
+	case taskattachment.FieldSizeBytes:
+		return m.SizeBytes()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TaskAttachmentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case taskattachment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case taskattachment.FieldTenantID:
+		return m.OldTenantID(ctx)
+	case taskattachment.FieldTaskID:
+		return m.OldTaskID(ctx)
+	case taskattachment.FieldUploadedByID:
+		return m.OldUploadedByID(ctx)
+	case taskattachment.FieldFileName:
+		return m.OldFileName(ctx)
+	case taskattachment.FieldStoragePath:
+		return m.OldStoragePath(ctx)
+	case taskattachment.FieldMimeType:
+		return m.OldMimeType(ctx)
+	case taskattachment.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	}
+	return nil, fmt.Errorf("unknown TaskAttachment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskAttachmentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case taskattachment.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case taskattachment.FieldTenantID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTenantID(v)
+		return nil
+	case taskattachment.FieldTaskID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
+		return nil
+	case taskattachment.FieldUploadedByID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUploadedByID(v)
+		return nil
+	case taskattachment.FieldFileName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFileName(v)
+		return nil
+	case taskattachment.FieldStoragePath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStoragePath(v)
+		return nil
+	case taskattachment.FieldMimeType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMimeType(v)
+		return nil
+	case taskattachment.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TaskAttachment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TaskAttachmentMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize_bytes != nil {
+		fields = append(fields, taskattachment.FieldSizeBytes)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TaskAttachmentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case taskattachment.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskAttachmentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case taskattachment.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TaskAttachment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TaskAttachmentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TaskAttachmentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TaskAttachmentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TaskAttachment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TaskAttachmentMutation) ResetField(name string) error {
+	switch name {
+	case taskattachment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case taskattachment.FieldTenantID:
+		m.ResetTenantID()
+		return nil
+	case taskattachment.FieldTaskID:
+		m.ResetTaskID()
+		return nil
+	case taskattachment.FieldUploadedByID:
+		m.ResetUploadedByID()
+		return nil
+	case taskattachment.FieldFileName:
+		m.ResetFileName()
+		return nil
+	case taskattachment.FieldStoragePath:
+		m.ResetStoragePath()
+		return nil
+	case taskattachment.FieldMimeType:
+		m.ResetMimeType()
+		return nil
+	case taskattachment.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskAttachment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TaskAttachmentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.tenant != nil {
+		edges = append(edges, taskattachment.EdgeTenant)
+	}
+	if m.task != nil {
+		edges = append(edges, taskattachment.EdgeTask)
+	}
+	if m.uploader != nil {
+		edges = append(edges, taskattachment.EdgeUploader)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TaskAttachmentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case taskattachment.EdgeTenant:
+		if id := m.tenant; id != nil {
+			return []ent.Value{*id}
+		}
+	case taskattachment.EdgeTask:
+		if id := m.task; id != nil {
+			return []ent.Value{*id}
+		}
+	case taskattachment.EdgeUploader:
+		if id := m.uploader; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TaskAttachmentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TaskAttachmentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TaskAttachmentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedtenant {
+		edges = append(edges, taskattachment.EdgeTenant)
+	}
+	if m.clearedtask {
+		edges = append(edges, taskattachment.EdgeTask)
+	}
+	if m.cleareduploader {
+		edges = append(edges, taskattachment.EdgeUploader)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TaskAttachmentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case taskattachment.EdgeTenant:
+		return m.clearedtenant
+	case taskattachment.EdgeTask:
+		return m.clearedtask
+	case taskattachment.EdgeUploader:
+		return m.cleareduploader
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TaskAttachmentMutation) ClearEdge(name string) error {
+	switch name {
+	case taskattachment.EdgeTenant:
+		m.ClearTenant()
+		return nil
+	case taskattachment.EdgeTask:
+		m.ClearTask()
+		return nil
+	case taskattachment.EdgeUploader:
+		m.ClearUploader()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskAttachment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TaskAttachmentMutation) ResetEdge(name string) error {
+	switch name {
+	case taskattachment.EdgeTenant:
+		m.ResetTenant()
+		return nil
+	case taskattachment.EdgeTask:
+		m.ResetTask()
+		return nil
+	case taskattachment.EdgeUploader:
+		m.ResetUploader()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskAttachment edge %s", name)
+}
+
+// TaskCommentMutation represents an operation that mutates the TaskComment nodes in the graph.
+type TaskCommentMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *uuid.UUID
+	created_at    *time.Time
+	body          *string
+	clearedFields map[string]struct{}
+	tenant        *uuid.UUID
+	clearedtenant bool
+	task          *uuid.UUID
+	clearedtask   bool
+	author        *uuid.UUID
+	clearedauthor bool
+	done          bool
+	oldValue      func(context.Context) (*TaskComment, error)
+	predicates    []predicate.TaskComment
+}
+
+var _ ent.Mutation = (*TaskCommentMutation)(nil)
+
+// taskcommentOption allows management of the mutation configuration using functional options.
+type taskcommentOption func(*TaskCommentMutation)
+
+// newTaskCommentMutation creates new mutation for the TaskComment entity.
+func newTaskCommentMutation(c config, op Op, opts ...taskcommentOption) *TaskCommentMutation {
+	m := &TaskCommentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTaskComment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTaskCommentID sets the ID field of the mutation.
+func withTaskCommentID(id uuid.UUID) taskcommentOption {
+	return func(m *TaskCommentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TaskComment
+		)
+		m.oldValue = func(ctx context.Context) (*TaskComment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TaskComment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTaskComment sets the old TaskComment of the mutation.
+func withTaskComment(node *TaskComment) taskcommentOption {
+	return func(m *TaskCommentMutation) {
+		m.oldValue = func(context.Context) (*TaskComment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TaskCommentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TaskCommentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TaskComment entities.
+func (m *TaskCommentMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TaskCommentMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TaskCommentMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TaskComment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TaskCommentMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TaskCommentMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the TaskComment entity.
+// If the TaskComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskCommentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TaskCommentMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetTenantID sets the "tenant_id" field.
+func (m *TaskCommentMutation) SetTenantID(u uuid.UUID) {
+	m.tenant = &u
+}
+
+// TenantID returns the value of the "tenant_id" field in the mutation.
+func (m *TaskCommentMutation) TenantID() (r uuid.UUID, exists bool) {
+	v := m.tenant
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTenantID returns the old "tenant_id" field's value of the TaskComment entity.
+// If the TaskComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskCommentMutation) OldTenantID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTenantID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTenantID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTenantID: %w", err)
+	}
+	return oldValue.TenantID, nil
+}
+
+// ResetTenantID resets all changes to the "tenant_id" field.
+func (m *TaskCommentMutation) ResetTenantID() {
+	m.tenant = nil
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *TaskCommentMutation) SetTaskID(u uuid.UUID) {
+	m.task = &u
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *TaskCommentMutation) TaskID() (r uuid.UUID, exists bool) {
+	v := m.task
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the TaskComment entity.
+// If the TaskComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskCommentMutation) OldTaskID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *TaskCommentMutation) ResetTaskID() {
+	m.task = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *TaskCommentMutation) SetAuthorID(u uuid.UUID) {
+	m.author = &u
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *TaskCommentMutation) AuthorID() (r uuid.UUID, exists bool) {
+	v := m.author
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the TaskComment entity.
+// If the TaskComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskCommentMutation) OldAuthorID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *TaskCommentMutation) ResetAuthorID() {
+	m.author = nil
+}
+
+// SetBody sets the "body" field.
+func (m *TaskCommentMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *TaskCommentMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the TaskComment entity.
+// If the TaskComment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TaskCommentMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *TaskCommentMutation) ResetBody() {
+	m.body = nil
+}
+
+// ClearTenant clears the "tenant" edge to the Tenant entity.
+func (m *TaskCommentMutation) ClearTenant() {
+	m.clearedtenant = true
+	m.clearedFields[taskcomment.FieldTenantID] = struct{}{}
+}
+
+// TenantCleared reports if the "tenant" edge to the Tenant entity was cleared.
+func (m *TaskCommentMutation) TenantCleared() bool {
+	return m.clearedtenant
+}
+
+// TenantIDs returns the "tenant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TenantID instead. It exists only for internal usage by the builders.
+func (m *TaskCommentMutation) TenantIDs() (ids []uuid.UUID) {
+	if id := m.tenant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTenant resets all changes to the "tenant" edge.
+func (m *TaskCommentMutation) ResetTenant() {
+	m.tenant = nil
+	m.clearedtenant = false
+}
+
+// ClearTask clears the "task" edge to the Task entity.
+func (m *TaskCommentMutation) ClearTask() {
+	m.clearedtask = true
+	m.clearedFields[taskcomment.FieldTaskID] = struct{}{}
+}
+
+// TaskCleared reports if the "task" edge to the Task entity was cleared.
+func (m *TaskCommentMutation) TaskCleared() bool {
+	return m.clearedtask
+}
+
+// TaskIDs returns the "task" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TaskID instead. It exists only for internal usage by the builders.
+func (m *TaskCommentMutation) TaskIDs() (ids []uuid.UUID) {
+	if id := m.task; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTask resets all changes to the "task" edge.
+func (m *TaskCommentMutation) ResetTask() {
+	m.task = nil
+	m.clearedtask = false
+}
+
+// ClearAuthor clears the "author" edge to the User entity.
+func (m *TaskCommentMutation) ClearAuthor() {
+	m.clearedauthor = true
+	m.clearedFields[taskcomment.FieldAuthorID] = struct{}{}
+}
+
+// AuthorCleared reports if the "author" edge to the User entity was cleared.
+func (m *TaskCommentMutation) AuthorCleared() bool {
+	return m.clearedauthor
+}
+
+// AuthorIDs returns the "author" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AuthorID instead. It exists only for internal usage by the builders.
+func (m *TaskCommentMutation) AuthorIDs() (ids []uuid.UUID) {
+	if id := m.author; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAuthor resets all changes to the "author" edge.
+func (m *TaskCommentMutation) ResetAuthor() {
+	m.author = nil
+	m.clearedauthor = false
+}
+
+// Where appends a list predicates to the TaskCommentMutation builder.
+func (m *TaskCommentMutation) Where(ps ...predicate.TaskComment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TaskCommentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TaskCommentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TaskComment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TaskCommentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TaskCommentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TaskComment).
+func (m *TaskCommentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TaskCommentMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.created_at != nil {
+		fields = append(fields, taskcomment.FieldCreatedAt)
+	}
+	if m.tenant != nil {
+		fields = append(fields, taskcomment.FieldTenantID)
+	}
+	if m.task != nil {
+		fields = append(fields, taskcomment.FieldTaskID)
+	}
+	if m.author != nil {
+		fields = append(fields, taskcomment.FieldAuthorID)
+	}
+	if m.body != nil {
+		fields = append(fields, taskcomment.FieldBody)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TaskCommentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case taskcomment.FieldCreatedAt:
+		return m.CreatedAt()
+	case taskcomment.FieldTenantID:
+		return m.TenantID()
+	case taskcomment.FieldTaskID:
+		return m.TaskID()
+	case taskcomment.FieldAuthorID:
+		return m.AuthorID()
+	case taskcomment.FieldBody:
+		return m.Body()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TaskCommentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case taskcomment.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case taskcomment.FieldTenantID:
+		return m.OldTenantID(ctx)
+	case taskcomment.FieldTaskID:
+		return m.OldTaskID(ctx)
+	case taskcomment.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case taskcomment.FieldBody:
+		return m.OldBody(ctx)
+	}
+	return nil, fmt.Errorf("unknown TaskComment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskCommentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case taskcomment.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case taskcomment.FieldTenantID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTenantID(v)
+		return nil
+	case taskcomment.FieldTaskID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
+		return nil
+	case taskcomment.FieldAuthorID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case taskcomment.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TaskComment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TaskCommentMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TaskCommentMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TaskCommentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TaskComment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TaskCommentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TaskCommentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TaskCommentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TaskComment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TaskCommentMutation) ResetField(name string) error {
+	switch name {
+	case taskcomment.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case taskcomment.FieldTenantID:
+		m.ResetTenantID()
+		return nil
+	case taskcomment.FieldTaskID:
+		m.ResetTaskID()
+		return nil
+	case taskcomment.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case taskcomment.FieldBody:
+		m.ResetBody()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskComment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TaskCommentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.tenant != nil {
+		edges = append(edges, taskcomment.EdgeTenant)
+	}
+	if m.task != nil {
+		edges = append(edges, taskcomment.EdgeTask)
+	}
+	if m.author != nil {
+		edges = append(edges, taskcomment.EdgeAuthor)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TaskCommentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case taskcomment.EdgeTenant:
+		if id := m.tenant; id != nil {
+			return []ent.Value{*id}
+		}
+	case taskcomment.EdgeTask:
+		if id := m.task; id != nil {
+			return []ent.Value{*id}
+		}
+	case taskcomment.EdgeAuthor:
+		if id := m.author; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TaskCommentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TaskCommentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TaskCommentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedtenant {
+		edges = append(edges, taskcomment.EdgeTenant)
+	}
+	if m.clearedtask {
+		edges = append(edges, taskcomment.EdgeTask)
+	}
+	if m.clearedauthor {
+		edges = append(edges, taskcomment.EdgeAuthor)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TaskCommentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case taskcomment.EdgeTenant:
+		return m.clearedtenant
+	case taskcomment.EdgeTask:
+		return m.clearedtask
+	case taskcomment.EdgeAuthor:
+		return m.clearedauthor
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TaskCommentMutation) ClearEdge(name string) error {
+	switch name {
+	case taskcomment.EdgeTenant:
+		m.ClearTenant()
+		return nil
+	case taskcomment.EdgeTask:
+		m.ClearTask()
+		return nil
+	case taskcomment.EdgeAuthor:
+		m.ClearAuthor()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskComment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TaskCommentMutation) ResetEdge(name string) error {
+	switch name {
+	case taskcomment.EdgeTenant:
+		m.ResetTenant()
+		return nil
+	case taskcomment.EdgeTask:
+		m.ResetTask()
+		return nil
+	case taskcomment.EdgeAuthor:
+		m.ResetAuthor()
+		return nil
+	}
+	return fmt.Errorf("unknown TaskComment edge %s", name)
+}
+
 // TenantMutation represents an operation that mutates the Tenant nodes in the graph.
 type TenantMutation struct {
 	config
 	op                           Op
 	typ                          string
 	id                           *uuid.UUID
+	created_at                   *time.Time
+	updated_at                   *time.Time
 	name                         *string
 	slug                         *string
 	contact_email                *string
-	contact_phone                *string
 	status                       *tenant.Status
-	created_at                   *time.Time
-	updated_at                   *time.Time
 	clearedFields                map[string]struct{}
 	users                        map[uuid.UUID]struct{}
 	removedusers                 map[uuid.UUID]struct{}
@@ -7082,15 +7212,18 @@ type TenantMutation struct {
 	projects                     map[uuid.UUID]struct{}
 	removedprojects              map[uuid.UUID]struct{}
 	clearedprojects              bool
+	project_members              map[uuid.UUID]struct{}
+	removedproject_members       map[uuid.UUID]struct{}
+	clearedproject_members       bool
 	tasks                        map[uuid.UUID]struct{}
 	removedtasks                 map[uuid.UUID]struct{}
 	clearedtasks                 bool
-	comments                     map[uuid.UUID]struct{}
-	removedcomments              map[uuid.UUID]struct{}
-	clearedcomments              bool
-	attachments                  map[uuid.UUID]struct{}
-	removedattachments           map[uuid.UUID]struct{}
-	clearedattachments           bool
+	task_comments                map[uuid.UUID]struct{}
+	removedtask_comments         map[uuid.UUID]struct{}
+	clearedtask_comments         bool
+	task_attachments             map[uuid.UUID]struct{}
+	removedtask_attachments      map[uuid.UUID]struct{}
+	clearedtask_attachments      bool
 	notifications                map[uuid.UUID]struct{}
 	removednotifications         map[uuid.UUID]struct{}
 	clearednotifications         bool
@@ -7209,6 +7342,78 @@ func (m *TenantMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *TenantMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TenantMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Tenant entity.
+// If the Tenant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TenantMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *TenantMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *TenantMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Tenant entity.
+// If the Tenant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenantMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *TenantMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
 // SetName sets the "name" field.
 func (m *TenantMutation) SetName(s string) {
 	m.name = &s
@@ -7298,7 +7503,7 @@ func (m *TenantMutation) ContactEmail() (r string, exists bool) {
 // OldContactEmail returns the old "contact_email" field's value of the Tenant entity.
 // If the Tenant object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TenantMutation) OldContactEmail(ctx context.Context) (v *string, err error) {
+func (m *TenantMutation) OldContactEmail(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldContactEmail is only allowed on UpdateOne operations")
 	}
@@ -7312,71 +7517,9 @@ func (m *TenantMutation) OldContactEmail(ctx context.Context) (v *string, err er
 	return oldValue.ContactEmail, nil
 }
 
-// ClearContactEmail clears the value of the "contact_email" field.
-func (m *TenantMutation) ClearContactEmail() {
-	m.contact_email = nil
-	m.clearedFields[tenant.FieldContactEmail] = struct{}{}
-}
-
-// ContactEmailCleared returns if the "contact_email" field was cleared in this mutation.
-func (m *TenantMutation) ContactEmailCleared() bool {
-	_, ok := m.clearedFields[tenant.FieldContactEmail]
-	return ok
-}
-
 // ResetContactEmail resets all changes to the "contact_email" field.
 func (m *TenantMutation) ResetContactEmail() {
 	m.contact_email = nil
-	delete(m.clearedFields, tenant.FieldContactEmail)
-}
-
-// SetContactPhone sets the "contact_phone" field.
-func (m *TenantMutation) SetContactPhone(s string) {
-	m.contact_phone = &s
-}
-
-// ContactPhone returns the value of the "contact_phone" field in the mutation.
-func (m *TenantMutation) ContactPhone() (r string, exists bool) {
-	v := m.contact_phone
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldContactPhone returns the old "contact_phone" field's value of the Tenant entity.
-// If the Tenant object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TenantMutation) OldContactPhone(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldContactPhone is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldContactPhone requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldContactPhone: %w", err)
-	}
-	return oldValue.ContactPhone, nil
-}
-
-// ClearContactPhone clears the value of the "contact_phone" field.
-func (m *TenantMutation) ClearContactPhone() {
-	m.contact_phone = nil
-	m.clearedFields[tenant.FieldContactPhone] = struct{}{}
-}
-
-// ContactPhoneCleared returns if the "contact_phone" field was cleared in this mutation.
-func (m *TenantMutation) ContactPhoneCleared() bool {
-	_, ok := m.clearedFields[tenant.FieldContactPhone]
-	return ok
-}
-
-// ResetContactPhone resets all changes to the "contact_phone" field.
-func (m *TenantMutation) ResetContactPhone() {
-	m.contact_phone = nil
-	delete(m.clearedFields, tenant.FieldContactPhone)
 }
 
 // SetStatus sets the "status" field.
@@ -7413,78 +7556,6 @@ func (m *TenantMutation) OldStatus(ctx context.Context) (v tenant.Status, err er
 // ResetStatus resets all changes to the "status" field.
 func (m *TenantMutation) ResetStatus() {
 	m.status = nil
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *TenantMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *TenantMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Tenant entity.
-// If the Tenant object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TenantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *TenantMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *TenantMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *TenantMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Tenant entity.
-// If the Tenant object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TenantMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *TenantMutation) ResetUpdatedAt() {
-	m.updated_at = nil
 }
 
 // AddUserIDs adds the "users" edge to the User entity by ids.
@@ -7595,6 +7666,60 @@ func (m *TenantMutation) ResetProjects() {
 	m.removedprojects = nil
 }
 
+// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by ids.
+func (m *TenantMutation) AddProjectMemberIDs(ids ...uuid.UUID) {
+	if m.project_members == nil {
+		m.project_members = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.project_members[ids[i]] = struct{}{}
+	}
+}
+
+// ClearProjectMembers clears the "project_members" edge to the ProjectMember entity.
+func (m *TenantMutation) ClearProjectMembers() {
+	m.clearedproject_members = true
+}
+
+// ProjectMembersCleared reports if the "project_members" edge to the ProjectMember entity was cleared.
+func (m *TenantMutation) ProjectMembersCleared() bool {
+	return m.clearedproject_members
+}
+
+// RemoveProjectMemberIDs removes the "project_members" edge to the ProjectMember entity by IDs.
+func (m *TenantMutation) RemoveProjectMemberIDs(ids ...uuid.UUID) {
+	if m.removedproject_members == nil {
+		m.removedproject_members = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.project_members, ids[i])
+		m.removedproject_members[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedProjectMembers returns the removed IDs of the "project_members" edge to the ProjectMember entity.
+func (m *TenantMutation) RemovedProjectMembersIDs() (ids []uuid.UUID) {
+	for id := range m.removedproject_members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ProjectMembersIDs returns the "project_members" edge IDs in the mutation.
+func (m *TenantMutation) ProjectMembersIDs() (ids []uuid.UUID) {
+	for id := range m.project_members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetProjectMembers resets all changes to the "project_members" edge.
+func (m *TenantMutation) ResetProjectMembers() {
+	m.project_members = nil
+	m.clearedproject_members = false
+	m.removedproject_members = nil
+}
+
 // AddTaskIDs adds the "tasks" edge to the Task entity by ids.
 func (m *TenantMutation) AddTaskIDs(ids ...uuid.UUID) {
 	if m.tasks == nil {
@@ -7649,112 +7774,112 @@ func (m *TenantMutation) ResetTasks() {
 	m.removedtasks = nil
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by ids.
-func (m *TenantMutation) AddCommentIDs(ids ...uuid.UUID) {
-	if m.comments == nil {
-		m.comments = make(map[uuid.UUID]struct{})
+// AddTaskCommentIDs adds the "task_comments" edge to the TaskComment entity by ids.
+func (m *TenantMutation) AddTaskCommentIDs(ids ...uuid.UUID) {
+	if m.task_comments == nil {
+		m.task_comments = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		m.comments[ids[i]] = struct{}{}
+		m.task_comments[ids[i]] = struct{}{}
 	}
 }
 
-// ClearComments clears the "comments" edge to the Comment entity.
-func (m *TenantMutation) ClearComments() {
-	m.clearedcomments = true
+// ClearTaskComments clears the "task_comments" edge to the TaskComment entity.
+func (m *TenantMutation) ClearTaskComments() {
+	m.clearedtask_comments = true
 }
 
-// CommentsCleared reports if the "comments" edge to the Comment entity was cleared.
-func (m *TenantMutation) CommentsCleared() bool {
-	return m.clearedcomments
+// TaskCommentsCleared reports if the "task_comments" edge to the TaskComment entity was cleared.
+func (m *TenantMutation) TaskCommentsCleared() bool {
+	return m.clearedtask_comments
 }
 
-// RemoveCommentIDs removes the "comments" edge to the Comment entity by IDs.
-func (m *TenantMutation) RemoveCommentIDs(ids ...uuid.UUID) {
-	if m.removedcomments == nil {
-		m.removedcomments = make(map[uuid.UUID]struct{})
+// RemoveTaskCommentIDs removes the "task_comments" edge to the TaskComment entity by IDs.
+func (m *TenantMutation) RemoveTaskCommentIDs(ids ...uuid.UUID) {
+	if m.removedtask_comments == nil {
+		m.removedtask_comments = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		delete(m.comments, ids[i])
-		m.removedcomments[ids[i]] = struct{}{}
+		delete(m.task_comments, ids[i])
+		m.removedtask_comments[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedComments returns the removed IDs of the "comments" edge to the Comment entity.
-func (m *TenantMutation) RemovedCommentsIDs() (ids []uuid.UUID) {
-	for id := range m.removedcomments {
+// RemovedTaskComments returns the removed IDs of the "task_comments" edge to the TaskComment entity.
+func (m *TenantMutation) RemovedTaskCommentsIDs() (ids []uuid.UUID) {
+	for id := range m.removedtask_comments {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// CommentsIDs returns the "comments" edge IDs in the mutation.
-func (m *TenantMutation) CommentsIDs() (ids []uuid.UUID) {
-	for id := range m.comments {
+// TaskCommentsIDs returns the "task_comments" edge IDs in the mutation.
+func (m *TenantMutation) TaskCommentsIDs() (ids []uuid.UUID) {
+	for id := range m.task_comments {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetComments resets all changes to the "comments" edge.
-func (m *TenantMutation) ResetComments() {
-	m.comments = nil
-	m.clearedcomments = false
-	m.removedcomments = nil
+// ResetTaskComments resets all changes to the "task_comments" edge.
+func (m *TenantMutation) ResetTaskComments() {
+	m.task_comments = nil
+	m.clearedtask_comments = false
+	m.removedtask_comments = nil
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by ids.
-func (m *TenantMutation) AddAttachmentIDs(ids ...uuid.UUID) {
-	if m.attachments == nil {
-		m.attachments = make(map[uuid.UUID]struct{})
+// AddTaskAttachmentIDs adds the "task_attachments" edge to the TaskAttachment entity by ids.
+func (m *TenantMutation) AddTaskAttachmentIDs(ids ...uuid.UUID) {
+	if m.task_attachments == nil {
+		m.task_attachments = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		m.attachments[ids[i]] = struct{}{}
+		m.task_attachments[ids[i]] = struct{}{}
 	}
 }
 
-// ClearAttachments clears the "attachments" edge to the Attachment entity.
-func (m *TenantMutation) ClearAttachments() {
-	m.clearedattachments = true
+// ClearTaskAttachments clears the "task_attachments" edge to the TaskAttachment entity.
+func (m *TenantMutation) ClearTaskAttachments() {
+	m.clearedtask_attachments = true
 }
 
-// AttachmentsCleared reports if the "attachments" edge to the Attachment entity was cleared.
-func (m *TenantMutation) AttachmentsCleared() bool {
-	return m.clearedattachments
+// TaskAttachmentsCleared reports if the "task_attachments" edge to the TaskAttachment entity was cleared.
+func (m *TenantMutation) TaskAttachmentsCleared() bool {
+	return m.clearedtask_attachments
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to the Attachment entity by IDs.
-func (m *TenantMutation) RemoveAttachmentIDs(ids ...uuid.UUID) {
-	if m.removedattachments == nil {
-		m.removedattachments = make(map[uuid.UUID]struct{})
+// RemoveTaskAttachmentIDs removes the "task_attachments" edge to the TaskAttachment entity by IDs.
+func (m *TenantMutation) RemoveTaskAttachmentIDs(ids ...uuid.UUID) {
+	if m.removedtask_attachments == nil {
+		m.removedtask_attachments = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		delete(m.attachments, ids[i])
-		m.removedattachments[ids[i]] = struct{}{}
+		delete(m.task_attachments, ids[i])
+		m.removedtask_attachments[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedAttachments returns the removed IDs of the "attachments" edge to the Attachment entity.
-func (m *TenantMutation) RemovedAttachmentsIDs() (ids []uuid.UUID) {
-	for id := range m.removedattachments {
+// RemovedTaskAttachments returns the removed IDs of the "task_attachments" edge to the TaskAttachment entity.
+func (m *TenantMutation) RemovedTaskAttachmentsIDs() (ids []uuid.UUID) {
+	for id := range m.removedtask_attachments {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// AttachmentsIDs returns the "attachments" edge IDs in the mutation.
-func (m *TenantMutation) AttachmentsIDs() (ids []uuid.UUID) {
-	for id := range m.attachments {
+// TaskAttachmentsIDs returns the "task_attachments" edge IDs in the mutation.
+func (m *TenantMutation) TaskAttachmentsIDs() (ids []uuid.UUID) {
+	for id := range m.task_attachments {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetAttachments resets all changes to the "attachments" edge.
-func (m *TenantMutation) ResetAttachments() {
-	m.attachments = nil
-	m.clearedattachments = false
-	m.removedattachments = nil
+// ResetTaskAttachments resets all changes to the "task_attachments" edge.
+func (m *TenantMutation) ResetTaskAttachments() {
+	m.task_attachments = nil
+	m.clearedtask_attachments = false
+	m.removedtask_attachments = nil
 }
 
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by ids.
@@ -7953,7 +8078,13 @@ func (m *TenantMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TenantMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 6)
+	if m.created_at != nil {
+		fields = append(fields, tenant.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, tenant.FieldUpdatedAt)
+	}
 	if m.name != nil {
 		fields = append(fields, tenant.FieldName)
 	}
@@ -7963,17 +8094,8 @@ func (m *TenantMutation) Fields() []string {
 	if m.contact_email != nil {
 		fields = append(fields, tenant.FieldContactEmail)
 	}
-	if m.contact_phone != nil {
-		fields = append(fields, tenant.FieldContactPhone)
-	}
 	if m.status != nil {
 		fields = append(fields, tenant.FieldStatus)
-	}
-	if m.created_at != nil {
-		fields = append(fields, tenant.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, tenant.FieldUpdatedAt)
 	}
 	return fields
 }
@@ -7983,20 +8105,18 @@ func (m *TenantMutation) Fields() []string {
 // schema.
 func (m *TenantMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case tenant.FieldCreatedAt:
+		return m.CreatedAt()
+	case tenant.FieldUpdatedAt:
+		return m.UpdatedAt()
 	case tenant.FieldName:
 		return m.Name()
 	case tenant.FieldSlug:
 		return m.Slug()
 	case tenant.FieldContactEmail:
 		return m.ContactEmail()
-	case tenant.FieldContactPhone:
-		return m.ContactPhone()
 	case tenant.FieldStatus:
 		return m.Status()
-	case tenant.FieldCreatedAt:
-		return m.CreatedAt()
-	case tenant.FieldUpdatedAt:
-		return m.UpdatedAt()
 	}
 	return nil, false
 }
@@ -8006,20 +8126,18 @@ func (m *TenantMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *TenantMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case tenant.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case tenant.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	case tenant.FieldName:
 		return m.OldName(ctx)
 	case tenant.FieldSlug:
 		return m.OldSlug(ctx)
 	case tenant.FieldContactEmail:
 		return m.OldContactEmail(ctx)
-	case tenant.FieldContactPhone:
-		return m.OldContactPhone(ctx)
 	case tenant.FieldStatus:
 		return m.OldStatus(ctx)
-	case tenant.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case tenant.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Tenant field %s", name)
 }
@@ -8029,6 +8147,20 @@ func (m *TenantMutation) OldField(ctx context.Context, name string) (ent.Value, 
 // type.
 func (m *TenantMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case tenant.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case tenant.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
 	case tenant.FieldName:
 		v, ok := value.(string)
 		if !ok {
@@ -8050,33 +8182,12 @@ func (m *TenantMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetContactEmail(v)
 		return nil
-	case tenant.FieldContactPhone:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetContactPhone(v)
-		return nil
 	case tenant.FieldStatus:
 		v, ok := value.(tenant.Status)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
-		return nil
-	case tenant.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case tenant.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Tenant field %s", name)
@@ -8107,14 +8218,7 @@ func (m *TenantMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *TenantMutation) ClearedFields() []string {
-	var fields []string
-	if m.FieldCleared(tenant.FieldContactEmail) {
-		fields = append(fields, tenant.FieldContactEmail)
-	}
-	if m.FieldCleared(tenant.FieldContactPhone) {
-		fields = append(fields, tenant.FieldContactPhone)
-	}
-	return fields
+	return nil
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -8127,14 +8231,6 @@ func (m *TenantMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *TenantMutation) ClearField(name string) error {
-	switch name {
-	case tenant.FieldContactEmail:
-		m.ClearContactEmail()
-		return nil
-	case tenant.FieldContactPhone:
-		m.ClearContactPhone()
-		return nil
-	}
 	return fmt.Errorf("unknown Tenant nullable field %s", name)
 }
 
@@ -8142,6 +8238,12 @@ func (m *TenantMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *TenantMutation) ResetField(name string) error {
 	switch name {
+	case tenant.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case tenant.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case tenant.FieldName:
 		m.ResetName()
 		return nil
@@ -8151,17 +8253,8 @@ func (m *TenantMutation) ResetField(name string) error {
 	case tenant.FieldContactEmail:
 		m.ResetContactEmail()
 		return nil
-	case tenant.FieldContactPhone:
-		m.ResetContactPhone()
-		return nil
 	case tenant.FieldStatus:
 		m.ResetStatus()
-		return nil
-	case tenant.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case tenant.FieldUpdatedAt:
-		m.ResetUpdatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Tenant field %s", name)
@@ -8169,21 +8262,24 @@ func (m *TenantMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *TenantMutation) AddedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.users != nil {
 		edges = append(edges, tenant.EdgeUsers)
 	}
 	if m.projects != nil {
 		edges = append(edges, tenant.EdgeProjects)
 	}
+	if m.project_members != nil {
+		edges = append(edges, tenant.EdgeProjectMembers)
+	}
 	if m.tasks != nil {
 		edges = append(edges, tenant.EdgeTasks)
 	}
-	if m.comments != nil {
-		edges = append(edges, tenant.EdgeComments)
+	if m.task_comments != nil {
+		edges = append(edges, tenant.EdgeTaskComments)
 	}
-	if m.attachments != nil {
-		edges = append(edges, tenant.EdgeAttachments)
+	if m.task_attachments != nil {
+		edges = append(edges, tenant.EdgeTaskAttachments)
 	}
 	if m.notifications != nil {
 		edges = append(edges, tenant.EdgeNotifications)
@@ -8213,21 +8309,27 @@ func (m *TenantMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case tenant.EdgeProjectMembers:
+		ids := make([]ent.Value, 0, len(m.project_members))
+		for id := range m.project_members {
+			ids = append(ids, id)
+		}
+		return ids
 	case tenant.EdgeTasks:
 		ids := make([]ent.Value, 0, len(m.tasks))
 		for id := range m.tasks {
 			ids = append(ids, id)
 		}
 		return ids
-	case tenant.EdgeComments:
-		ids := make([]ent.Value, 0, len(m.comments))
-		for id := range m.comments {
+	case tenant.EdgeTaskComments:
+		ids := make([]ent.Value, 0, len(m.task_comments))
+		for id := range m.task_comments {
 			ids = append(ids, id)
 		}
 		return ids
-	case tenant.EdgeAttachments:
-		ids := make([]ent.Value, 0, len(m.attachments))
-		for id := range m.attachments {
+	case tenant.EdgeTaskAttachments:
+		ids := make([]ent.Value, 0, len(m.task_attachments))
+		for id := range m.task_attachments {
 			ids = append(ids, id)
 		}
 		return ids
@@ -8255,21 +8357,24 @@ func (m *TenantMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *TenantMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.removedusers != nil {
 		edges = append(edges, tenant.EdgeUsers)
 	}
 	if m.removedprojects != nil {
 		edges = append(edges, tenant.EdgeProjects)
 	}
+	if m.removedproject_members != nil {
+		edges = append(edges, tenant.EdgeProjectMembers)
+	}
 	if m.removedtasks != nil {
 		edges = append(edges, tenant.EdgeTasks)
 	}
-	if m.removedcomments != nil {
-		edges = append(edges, tenant.EdgeComments)
+	if m.removedtask_comments != nil {
+		edges = append(edges, tenant.EdgeTaskComments)
 	}
-	if m.removedattachments != nil {
-		edges = append(edges, tenant.EdgeAttachments)
+	if m.removedtask_attachments != nil {
+		edges = append(edges, tenant.EdgeTaskAttachments)
 	}
 	if m.removednotifications != nil {
 		edges = append(edges, tenant.EdgeNotifications)
@@ -8299,21 +8404,27 @@ func (m *TenantMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case tenant.EdgeProjectMembers:
+		ids := make([]ent.Value, 0, len(m.removedproject_members))
+		for id := range m.removedproject_members {
+			ids = append(ids, id)
+		}
+		return ids
 	case tenant.EdgeTasks:
 		ids := make([]ent.Value, 0, len(m.removedtasks))
 		for id := range m.removedtasks {
 			ids = append(ids, id)
 		}
 		return ids
-	case tenant.EdgeComments:
-		ids := make([]ent.Value, 0, len(m.removedcomments))
-		for id := range m.removedcomments {
+	case tenant.EdgeTaskComments:
+		ids := make([]ent.Value, 0, len(m.removedtask_comments))
+		for id := range m.removedtask_comments {
 			ids = append(ids, id)
 		}
 		return ids
-	case tenant.EdgeAttachments:
-		ids := make([]ent.Value, 0, len(m.removedattachments))
-		for id := range m.removedattachments {
+	case tenant.EdgeTaskAttachments:
+		ids := make([]ent.Value, 0, len(m.removedtask_attachments))
+		for id := range m.removedtask_attachments {
 			ids = append(ids, id)
 		}
 		return ids
@@ -8341,21 +8452,24 @@ func (m *TenantMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *TenantMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.clearedusers {
 		edges = append(edges, tenant.EdgeUsers)
 	}
 	if m.clearedprojects {
 		edges = append(edges, tenant.EdgeProjects)
 	}
+	if m.clearedproject_members {
+		edges = append(edges, tenant.EdgeProjectMembers)
+	}
 	if m.clearedtasks {
 		edges = append(edges, tenant.EdgeTasks)
 	}
-	if m.clearedcomments {
-		edges = append(edges, tenant.EdgeComments)
+	if m.clearedtask_comments {
+		edges = append(edges, tenant.EdgeTaskComments)
 	}
-	if m.clearedattachments {
-		edges = append(edges, tenant.EdgeAttachments)
+	if m.clearedtask_attachments {
+		edges = append(edges, tenant.EdgeTaskAttachments)
 	}
 	if m.clearednotifications {
 		edges = append(edges, tenant.EdgeNotifications)
@@ -8377,12 +8491,14 @@ func (m *TenantMutation) EdgeCleared(name string) bool {
 		return m.clearedusers
 	case tenant.EdgeProjects:
 		return m.clearedprojects
+	case tenant.EdgeProjectMembers:
+		return m.clearedproject_members
 	case tenant.EdgeTasks:
 		return m.clearedtasks
-	case tenant.EdgeComments:
-		return m.clearedcomments
-	case tenant.EdgeAttachments:
-		return m.clearedattachments
+	case tenant.EdgeTaskComments:
+		return m.clearedtask_comments
+	case tenant.EdgeTaskAttachments:
+		return m.clearedtask_attachments
 	case tenant.EdgeNotifications:
 		return m.clearednotifications
 	case tenant.EdgeAuditLogs:
@@ -8411,14 +8527,17 @@ func (m *TenantMutation) ResetEdge(name string) error {
 	case tenant.EdgeProjects:
 		m.ResetProjects()
 		return nil
+	case tenant.EdgeProjectMembers:
+		m.ResetProjectMembers()
+		return nil
 	case tenant.EdgeTasks:
 		m.ResetTasks()
 		return nil
-	case tenant.EdgeComments:
-		m.ResetComments()
+	case tenant.EdgeTaskComments:
+		m.ResetTaskComments()
 		return nil
-	case tenant.EdgeAttachments:
-		m.ResetAttachments()
+	case tenant.EdgeTaskAttachments:
+		m.ResetTaskAttachments()
 		return nil
 	case tenant.EdgeNotifications:
 		m.ResetNotifications()
@@ -8436,37 +8555,52 @@ func (m *TenantMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *uuid.UUID
-	email                  *string
-	password_hash          *string
-	full_name              *string
-	role                   *user.Role
-	is_active              *bool
-	created_at             *time.Time
-	updated_at             *time.Time
-	clearedFields          map[string]struct{}
-	tenant                 *uuid.UUID
-	clearedtenant          bool
-	project_members        map[uuid.UUID]struct{}
-	removedproject_members map[uuid.UUID]struct{}
-	clearedproject_members bool
-	comments               map[uuid.UUID]struct{}
-	removedcomments        map[uuid.UUID]struct{}
-	clearedcomments        bool
-	attachments            map[uuid.UUID]struct{}
-	removedattachments     map[uuid.UUID]struct{}
-	clearedattachments     bool
-	notifications          map[uuid.UUID]struct{}
-	removednotifications   map[uuid.UUID]struct{}
-	clearednotifications   bool
-	audit_logs             map[uuid.UUID]struct{}
-	removedaudit_logs      map[uuid.UUID]struct{}
-	clearedaudit_logs      bool
-	done                   bool
-	oldValue               func(context.Context) (*User, error)
-	predicates             []predicate.User
+	op                                    Op
+	typ                                   string
+	id                                    *uuid.UUID
+	created_at                            *time.Time
+	updated_at                            *time.Time
+	full_name                             *string
+	email                                 *string
+	password_hash                         *string
+	role                                  *user.Role
+	is_active                             *bool
+	clearedFields                         map[string]struct{}
+	tenant                                *uuid.UUID
+	clearedtenant                         bool
+	managed_projects                      map[uuid.UUID]struct{}
+	removedmanaged_projects               map[uuid.UUID]struct{}
+	clearedmanaged_projects               bool
+	assigned_tasks                        map[uuid.UUID]struct{}
+	removedassigned_tasks                 map[uuid.UUID]struct{}
+	clearedassigned_tasks                 bool
+	created_tasks                         map[uuid.UUID]struct{}
+	removedcreated_tasks                  map[uuid.UUID]struct{}
+	clearedcreated_tasks                  bool
+	memberships                           map[uuid.UUID]struct{}
+	removedmemberships                    map[uuid.UUID]struct{}
+	clearedmemberships                    bool
+	comments                              map[uuid.UUID]struct{}
+	removedcomments                       map[uuid.UUID]struct{}
+	clearedcomments                       bool
+	attachments                           map[uuid.UUID]struct{}
+	removedattachments                    map[uuid.UUID]struct{}
+	clearedattachments                    bool
+	notifications                         map[uuid.UUID]struct{}
+	removednotifications                  map[uuid.UUID]struct{}
+	clearednotifications                  bool
+	audit_logs                            map[uuid.UUID]struct{}
+	removedaudit_logs                     map[uuid.UUID]struct{}
+	clearedaudit_logs                     bool
+	granted_support_access_grants         map[uuid.UUID]struct{}
+	removedgranted_support_access_grants  map[uuid.UUID]struct{}
+	clearedgranted_support_access_grants  bool
+	received_support_access_grants        map[uuid.UUID]struct{}
+	removedreceived_support_access_grants map[uuid.UUID]struct{}
+	clearedreceived_support_access_grants bool
+	done                                  bool
+	oldValue                              func(context.Context) (*User, error)
+	predicates                            []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -8573,6 +8707,78 @@ func (m *UserMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *UserMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *UserMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *UserMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *UserMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *UserMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *UserMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (m *UserMutation) SetTenantID(u uuid.UUID) {
 	m.tenant = &u
@@ -8620,6 +8826,42 @@ func (m *UserMutation) TenantIDCleared() bool {
 func (m *UserMutation) ResetTenantID() {
 	m.tenant = nil
 	delete(m.clearedFields, user.FieldTenantID)
+}
+
+// SetFullName sets the "full_name" field.
+func (m *UserMutation) SetFullName(s string) {
+	m.full_name = &s
+}
+
+// FullName returns the value of the "full_name" field in the mutation.
+func (m *UserMutation) FullName() (r string, exists bool) {
+	v := m.full_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFullName returns the old "full_name" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldFullName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFullName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFullName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFullName: %w", err)
+	}
+	return oldValue.FullName, nil
+}
+
+// ResetFullName resets all changes to the "full_name" field.
+func (m *UserMutation) ResetFullName() {
+	m.full_name = nil
 }
 
 // SetEmail sets the "email" field.
@@ -8694,42 +8936,6 @@ func (m *UserMutation) ResetPasswordHash() {
 	m.password_hash = nil
 }
 
-// SetFullName sets the "full_name" field.
-func (m *UserMutation) SetFullName(s string) {
-	m.full_name = &s
-}
-
-// FullName returns the value of the "full_name" field in the mutation.
-func (m *UserMutation) FullName() (r string, exists bool) {
-	v := m.full_name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFullName returns the old "full_name" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldFullName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFullName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFullName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFullName: %w", err)
-	}
-	return oldValue.FullName, nil
-}
-
-// ResetFullName resets all changes to the "full_name" field.
-func (m *UserMutation) ResetFullName() {
-	m.full_name = nil
-}
-
 // SetRole sets the "role" field.
 func (m *UserMutation) SetRole(u user.Role) {
 	m.role = &u
@@ -8802,78 +9008,6 @@ func (m *UserMutation) ResetIsActive() {
 	m.is_active = nil
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *UserMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *UserMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *UserMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *UserMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *UserMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *UserMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (m *UserMutation) ClearTenant() {
 	m.clearedtenant = true
@@ -8901,61 +9035,223 @@ func (m *UserMutation) ResetTenant() {
 	m.clearedtenant = false
 }
 
-// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by ids.
-func (m *UserMutation) AddProjectMemberIDs(ids ...uuid.UUID) {
-	if m.project_members == nil {
-		m.project_members = make(map[uuid.UUID]struct{})
+// AddManagedProjectIDs adds the "managed_projects" edge to the Project entity by ids.
+func (m *UserMutation) AddManagedProjectIDs(ids ...uuid.UUID) {
+	if m.managed_projects == nil {
+		m.managed_projects = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		m.project_members[ids[i]] = struct{}{}
+		m.managed_projects[ids[i]] = struct{}{}
 	}
 }
 
-// ClearProjectMembers clears the "project_members" edge to the ProjectMember entity.
-func (m *UserMutation) ClearProjectMembers() {
-	m.clearedproject_members = true
+// ClearManagedProjects clears the "managed_projects" edge to the Project entity.
+func (m *UserMutation) ClearManagedProjects() {
+	m.clearedmanaged_projects = true
 }
 
-// ProjectMembersCleared reports if the "project_members" edge to the ProjectMember entity was cleared.
-func (m *UserMutation) ProjectMembersCleared() bool {
-	return m.clearedproject_members
+// ManagedProjectsCleared reports if the "managed_projects" edge to the Project entity was cleared.
+func (m *UserMutation) ManagedProjectsCleared() bool {
+	return m.clearedmanaged_projects
 }
 
-// RemoveProjectMemberIDs removes the "project_members" edge to the ProjectMember entity by IDs.
-func (m *UserMutation) RemoveProjectMemberIDs(ids ...uuid.UUID) {
-	if m.removedproject_members == nil {
-		m.removedproject_members = make(map[uuid.UUID]struct{})
+// RemoveManagedProjectIDs removes the "managed_projects" edge to the Project entity by IDs.
+func (m *UserMutation) RemoveManagedProjectIDs(ids ...uuid.UUID) {
+	if m.removedmanaged_projects == nil {
+		m.removedmanaged_projects = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
-		delete(m.project_members, ids[i])
-		m.removedproject_members[ids[i]] = struct{}{}
+		delete(m.managed_projects, ids[i])
+		m.removedmanaged_projects[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedProjectMembers returns the removed IDs of the "project_members" edge to the ProjectMember entity.
-func (m *UserMutation) RemovedProjectMembersIDs() (ids []uuid.UUID) {
-	for id := range m.removedproject_members {
+// RemovedManagedProjects returns the removed IDs of the "managed_projects" edge to the Project entity.
+func (m *UserMutation) RemovedManagedProjectsIDs() (ids []uuid.UUID) {
+	for id := range m.removedmanaged_projects {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ProjectMembersIDs returns the "project_members" edge IDs in the mutation.
-func (m *UserMutation) ProjectMembersIDs() (ids []uuid.UUID) {
-	for id := range m.project_members {
+// ManagedProjectsIDs returns the "managed_projects" edge IDs in the mutation.
+func (m *UserMutation) ManagedProjectsIDs() (ids []uuid.UUID) {
+	for id := range m.managed_projects {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetProjectMembers resets all changes to the "project_members" edge.
-func (m *UserMutation) ResetProjectMembers() {
-	m.project_members = nil
-	m.clearedproject_members = false
-	m.removedproject_members = nil
+// ResetManagedProjects resets all changes to the "managed_projects" edge.
+func (m *UserMutation) ResetManagedProjects() {
+	m.managed_projects = nil
+	m.clearedmanaged_projects = false
+	m.removedmanaged_projects = nil
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by ids.
+// AddAssignedTaskIDs adds the "assigned_tasks" edge to the Task entity by ids.
+func (m *UserMutation) AddAssignedTaskIDs(ids ...uuid.UUID) {
+	if m.assigned_tasks == nil {
+		m.assigned_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.assigned_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAssignedTasks clears the "assigned_tasks" edge to the Task entity.
+func (m *UserMutation) ClearAssignedTasks() {
+	m.clearedassigned_tasks = true
+}
+
+// AssignedTasksCleared reports if the "assigned_tasks" edge to the Task entity was cleared.
+func (m *UserMutation) AssignedTasksCleared() bool {
+	return m.clearedassigned_tasks
+}
+
+// RemoveAssignedTaskIDs removes the "assigned_tasks" edge to the Task entity by IDs.
+func (m *UserMutation) RemoveAssignedTaskIDs(ids ...uuid.UUID) {
+	if m.removedassigned_tasks == nil {
+		m.removedassigned_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.assigned_tasks, ids[i])
+		m.removedassigned_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAssignedTasks returns the removed IDs of the "assigned_tasks" edge to the Task entity.
+func (m *UserMutation) RemovedAssignedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.removedassigned_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AssignedTasksIDs returns the "assigned_tasks" edge IDs in the mutation.
+func (m *UserMutation) AssignedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.assigned_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAssignedTasks resets all changes to the "assigned_tasks" edge.
+func (m *UserMutation) ResetAssignedTasks() {
+	m.assigned_tasks = nil
+	m.clearedassigned_tasks = false
+	m.removedassigned_tasks = nil
+}
+
+// AddCreatedTaskIDs adds the "created_tasks" edge to the Task entity by ids.
+func (m *UserMutation) AddCreatedTaskIDs(ids ...uuid.UUID) {
+	if m.created_tasks == nil {
+		m.created_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.created_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCreatedTasks clears the "created_tasks" edge to the Task entity.
+func (m *UserMutation) ClearCreatedTasks() {
+	m.clearedcreated_tasks = true
+}
+
+// CreatedTasksCleared reports if the "created_tasks" edge to the Task entity was cleared.
+func (m *UserMutation) CreatedTasksCleared() bool {
+	return m.clearedcreated_tasks
+}
+
+// RemoveCreatedTaskIDs removes the "created_tasks" edge to the Task entity by IDs.
+func (m *UserMutation) RemoveCreatedTaskIDs(ids ...uuid.UUID) {
+	if m.removedcreated_tasks == nil {
+		m.removedcreated_tasks = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.created_tasks, ids[i])
+		m.removedcreated_tasks[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCreatedTasks returns the removed IDs of the "created_tasks" edge to the Task entity.
+func (m *UserMutation) RemovedCreatedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.removedcreated_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CreatedTasksIDs returns the "created_tasks" edge IDs in the mutation.
+func (m *UserMutation) CreatedTasksIDs() (ids []uuid.UUID) {
+	for id := range m.created_tasks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCreatedTasks resets all changes to the "created_tasks" edge.
+func (m *UserMutation) ResetCreatedTasks() {
+	m.created_tasks = nil
+	m.clearedcreated_tasks = false
+	m.removedcreated_tasks = nil
+}
+
+// AddMembershipIDs adds the "memberships" edge to the ProjectMember entity by ids.
+func (m *UserMutation) AddMembershipIDs(ids ...uuid.UUID) {
+	if m.memberships == nil {
+		m.memberships = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.memberships[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMemberships clears the "memberships" edge to the ProjectMember entity.
+func (m *UserMutation) ClearMemberships() {
+	m.clearedmemberships = true
+}
+
+// MembershipsCleared reports if the "memberships" edge to the ProjectMember entity was cleared.
+func (m *UserMutation) MembershipsCleared() bool {
+	return m.clearedmemberships
+}
+
+// RemoveMembershipIDs removes the "memberships" edge to the ProjectMember entity by IDs.
+func (m *UserMutation) RemoveMembershipIDs(ids ...uuid.UUID) {
+	if m.removedmemberships == nil {
+		m.removedmemberships = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.memberships, ids[i])
+		m.removedmemberships[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMemberships returns the removed IDs of the "memberships" edge to the ProjectMember entity.
+func (m *UserMutation) RemovedMembershipsIDs() (ids []uuid.UUID) {
+	for id := range m.removedmemberships {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MembershipsIDs returns the "memberships" edge IDs in the mutation.
+func (m *UserMutation) MembershipsIDs() (ids []uuid.UUID) {
+	for id := range m.memberships {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMemberships resets all changes to the "memberships" edge.
+func (m *UserMutation) ResetMemberships() {
+	m.memberships = nil
+	m.clearedmemberships = false
+	m.removedmemberships = nil
+}
+
+// AddCommentIDs adds the "comments" edge to the TaskComment entity by ids.
 func (m *UserMutation) AddCommentIDs(ids ...uuid.UUID) {
 	if m.comments == nil {
 		m.comments = make(map[uuid.UUID]struct{})
@@ -8965,17 +9261,17 @@ func (m *UserMutation) AddCommentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// ClearComments clears the "comments" edge to the Comment entity.
+// ClearComments clears the "comments" edge to the TaskComment entity.
 func (m *UserMutation) ClearComments() {
 	m.clearedcomments = true
 }
 
-// CommentsCleared reports if the "comments" edge to the Comment entity was cleared.
+// CommentsCleared reports if the "comments" edge to the TaskComment entity was cleared.
 func (m *UserMutation) CommentsCleared() bool {
 	return m.clearedcomments
 }
 
-// RemoveCommentIDs removes the "comments" edge to the Comment entity by IDs.
+// RemoveCommentIDs removes the "comments" edge to the TaskComment entity by IDs.
 func (m *UserMutation) RemoveCommentIDs(ids ...uuid.UUID) {
 	if m.removedcomments == nil {
 		m.removedcomments = make(map[uuid.UUID]struct{})
@@ -8986,7 +9282,7 @@ func (m *UserMutation) RemoveCommentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// RemovedComments returns the removed IDs of the "comments" edge to the Comment entity.
+// RemovedComments returns the removed IDs of the "comments" edge to the TaskComment entity.
 func (m *UserMutation) RemovedCommentsIDs() (ids []uuid.UUID) {
 	for id := range m.removedcomments {
 		ids = append(ids, id)
@@ -9009,7 +9305,7 @@ func (m *UserMutation) ResetComments() {
 	m.removedcomments = nil
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by ids.
+// AddAttachmentIDs adds the "attachments" edge to the TaskAttachment entity by ids.
 func (m *UserMutation) AddAttachmentIDs(ids ...uuid.UUID) {
 	if m.attachments == nil {
 		m.attachments = make(map[uuid.UUID]struct{})
@@ -9019,17 +9315,17 @@ func (m *UserMutation) AddAttachmentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// ClearAttachments clears the "attachments" edge to the Attachment entity.
+// ClearAttachments clears the "attachments" edge to the TaskAttachment entity.
 func (m *UserMutation) ClearAttachments() {
 	m.clearedattachments = true
 }
 
-// AttachmentsCleared reports if the "attachments" edge to the Attachment entity was cleared.
+// AttachmentsCleared reports if the "attachments" edge to the TaskAttachment entity was cleared.
 func (m *UserMutation) AttachmentsCleared() bool {
 	return m.clearedattachments
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to the Attachment entity by IDs.
+// RemoveAttachmentIDs removes the "attachments" edge to the TaskAttachment entity by IDs.
 func (m *UserMutation) RemoveAttachmentIDs(ids ...uuid.UUID) {
 	if m.removedattachments == nil {
 		m.removedattachments = make(map[uuid.UUID]struct{})
@@ -9040,7 +9336,7 @@ func (m *UserMutation) RemoveAttachmentIDs(ids ...uuid.UUID) {
 	}
 }
 
-// RemovedAttachments returns the removed IDs of the "attachments" edge to the Attachment entity.
+// RemovedAttachments returns the removed IDs of the "attachments" edge to the TaskAttachment entity.
 func (m *UserMutation) RemovedAttachmentsIDs() (ids []uuid.UUID) {
 	for id := range m.removedattachments {
 		ids = append(ids, id)
@@ -9171,6 +9467,114 @@ func (m *UserMutation) ResetAuditLogs() {
 	m.removedaudit_logs = nil
 }
 
+// AddGrantedSupportAccessGrantIDs adds the "granted_support_access_grants" edge to the SupportAccessGrant entity by ids.
+func (m *UserMutation) AddGrantedSupportAccessGrantIDs(ids ...uuid.UUID) {
+	if m.granted_support_access_grants == nil {
+		m.granted_support_access_grants = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.granted_support_access_grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearGrantedSupportAccessGrants clears the "granted_support_access_grants" edge to the SupportAccessGrant entity.
+func (m *UserMutation) ClearGrantedSupportAccessGrants() {
+	m.clearedgranted_support_access_grants = true
+}
+
+// GrantedSupportAccessGrantsCleared reports if the "granted_support_access_grants" edge to the SupportAccessGrant entity was cleared.
+func (m *UserMutation) GrantedSupportAccessGrantsCleared() bool {
+	return m.clearedgranted_support_access_grants
+}
+
+// RemoveGrantedSupportAccessGrantIDs removes the "granted_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (m *UserMutation) RemoveGrantedSupportAccessGrantIDs(ids ...uuid.UUID) {
+	if m.removedgranted_support_access_grants == nil {
+		m.removedgranted_support_access_grants = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.granted_support_access_grants, ids[i])
+		m.removedgranted_support_access_grants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedGrantedSupportAccessGrants returns the removed IDs of the "granted_support_access_grants" edge to the SupportAccessGrant entity.
+func (m *UserMutation) RemovedGrantedSupportAccessGrantsIDs() (ids []uuid.UUID) {
+	for id := range m.removedgranted_support_access_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// GrantedSupportAccessGrantsIDs returns the "granted_support_access_grants" edge IDs in the mutation.
+func (m *UserMutation) GrantedSupportAccessGrantsIDs() (ids []uuid.UUID) {
+	for id := range m.granted_support_access_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetGrantedSupportAccessGrants resets all changes to the "granted_support_access_grants" edge.
+func (m *UserMutation) ResetGrantedSupportAccessGrants() {
+	m.granted_support_access_grants = nil
+	m.clearedgranted_support_access_grants = false
+	m.removedgranted_support_access_grants = nil
+}
+
+// AddReceivedSupportAccessGrantIDs adds the "received_support_access_grants" edge to the SupportAccessGrant entity by ids.
+func (m *UserMutation) AddReceivedSupportAccessGrantIDs(ids ...uuid.UUID) {
+	if m.received_support_access_grants == nil {
+		m.received_support_access_grants = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.received_support_access_grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReceivedSupportAccessGrants clears the "received_support_access_grants" edge to the SupportAccessGrant entity.
+func (m *UserMutation) ClearReceivedSupportAccessGrants() {
+	m.clearedreceived_support_access_grants = true
+}
+
+// ReceivedSupportAccessGrantsCleared reports if the "received_support_access_grants" edge to the SupportAccessGrant entity was cleared.
+func (m *UserMutation) ReceivedSupportAccessGrantsCleared() bool {
+	return m.clearedreceived_support_access_grants
+}
+
+// RemoveReceivedSupportAccessGrantIDs removes the "received_support_access_grants" edge to the SupportAccessGrant entity by IDs.
+func (m *UserMutation) RemoveReceivedSupportAccessGrantIDs(ids ...uuid.UUID) {
+	if m.removedreceived_support_access_grants == nil {
+		m.removedreceived_support_access_grants = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.received_support_access_grants, ids[i])
+		m.removedreceived_support_access_grants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReceivedSupportAccessGrants returns the removed IDs of the "received_support_access_grants" edge to the SupportAccessGrant entity.
+func (m *UserMutation) RemovedReceivedSupportAccessGrantsIDs() (ids []uuid.UUID) {
+	for id := range m.removedreceived_support_access_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReceivedSupportAccessGrantsIDs returns the "received_support_access_grants" edge IDs in the mutation.
+func (m *UserMutation) ReceivedSupportAccessGrantsIDs() (ids []uuid.UUID) {
+	for id := range m.received_support_access_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReceivedSupportAccessGrants resets all changes to the "received_support_access_grants" edge.
+func (m *UserMutation) ResetReceivedSupportAccessGrants() {
+	m.received_support_access_grants = nil
+	m.clearedreceived_support_access_grants = false
+	m.removedreceived_support_access_grants = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -9206,8 +9610,17 @@ func (m *UserMutation) Type() string {
 // AddedFields().
 func (m *UserMutation) Fields() []string {
 	fields := make([]string, 0, 8)
+	if m.created_at != nil {
+		fields = append(fields, user.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, user.FieldUpdatedAt)
+	}
 	if m.tenant != nil {
 		fields = append(fields, user.FieldTenantID)
+	}
+	if m.full_name != nil {
+		fields = append(fields, user.FieldFullName)
 	}
 	if m.email != nil {
 		fields = append(fields, user.FieldEmail)
@@ -9215,20 +9628,11 @@ func (m *UserMutation) Fields() []string {
 	if m.password_hash != nil {
 		fields = append(fields, user.FieldPasswordHash)
 	}
-	if m.full_name != nil {
-		fields = append(fields, user.FieldFullName)
-	}
 	if m.role != nil {
 		fields = append(fields, user.FieldRole)
 	}
 	if m.is_active != nil {
 		fields = append(fields, user.FieldIsActive)
-	}
-	if m.created_at != nil {
-		fields = append(fields, user.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, user.FieldUpdatedAt)
 	}
 	return fields
 }
@@ -9238,22 +9642,22 @@ func (m *UserMutation) Fields() []string {
 // schema.
 func (m *UserMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case user.FieldTenantID:
-		return m.TenantID()
-	case user.FieldEmail:
-		return m.Email()
-	case user.FieldPasswordHash:
-		return m.PasswordHash()
-	case user.FieldFullName:
-		return m.FullName()
-	case user.FieldRole:
-		return m.Role()
-	case user.FieldIsActive:
-		return m.IsActive()
 	case user.FieldCreatedAt:
 		return m.CreatedAt()
 	case user.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case user.FieldTenantID:
+		return m.TenantID()
+	case user.FieldFullName:
+		return m.FullName()
+	case user.FieldEmail:
+		return m.Email()
+	case user.FieldPasswordHash:
+		return m.PasswordHash()
+	case user.FieldRole:
+		return m.Role()
+	case user.FieldIsActive:
+		return m.IsActive()
 	}
 	return nil, false
 }
@@ -9263,22 +9667,22 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case user.FieldTenantID:
-		return m.OldTenantID(ctx)
-	case user.FieldEmail:
-		return m.OldEmail(ctx)
-	case user.FieldPasswordHash:
-		return m.OldPasswordHash(ctx)
-	case user.FieldFullName:
-		return m.OldFullName(ctx)
-	case user.FieldRole:
-		return m.OldRole(ctx)
-	case user.FieldIsActive:
-		return m.OldIsActive(ctx)
 	case user.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case user.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case user.FieldTenantID:
+		return m.OldTenantID(ctx)
+	case user.FieldFullName:
+		return m.OldFullName(ctx)
+	case user.FieldEmail:
+		return m.OldEmail(ctx)
+	case user.FieldPasswordHash:
+		return m.OldPasswordHash(ctx)
+	case user.FieldRole:
+		return m.OldRole(ctx)
+	case user.FieldIsActive:
+		return m.OldIsActive(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -9288,12 +9692,33 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 // type.
 func (m *UserMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case user.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case user.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
 	case user.FieldTenantID:
 		v, ok := value.(uuid.UUID)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTenantID(v)
+		return nil
+	case user.FieldFullName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFullName(v)
 		return nil
 	case user.FieldEmail:
 		v, ok := value.(string)
@@ -9309,13 +9734,6 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPasswordHash(v)
 		return nil
-	case user.FieldFullName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFullName(v)
-		return nil
 	case user.FieldRole:
 		v, ok := value.(user.Role)
 		if !ok {
@@ -9329,20 +9747,6 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsActive(v)
-		return nil
-	case user.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case user.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
@@ -9402,8 +9806,17 @@ func (m *UserMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *UserMutation) ResetField(name string) error {
 	switch name {
+	case user.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case user.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case user.FieldTenantID:
 		m.ResetTenantID()
+		return nil
+	case user.FieldFullName:
+		m.ResetFullName()
 		return nil
 	case user.FieldEmail:
 		m.ResetEmail()
@@ -9411,20 +9824,11 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldPasswordHash:
 		m.ResetPasswordHash()
 		return nil
-	case user.FieldFullName:
-		m.ResetFullName()
-		return nil
 	case user.FieldRole:
 		m.ResetRole()
 		return nil
 	case user.FieldIsActive:
 		m.ResetIsActive()
-		return nil
-	case user.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case user.FieldUpdatedAt:
-		m.ResetUpdatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
@@ -9432,12 +9836,21 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 11)
 	if m.tenant != nil {
 		edges = append(edges, user.EdgeTenant)
 	}
-	if m.project_members != nil {
-		edges = append(edges, user.EdgeProjectMembers)
+	if m.managed_projects != nil {
+		edges = append(edges, user.EdgeManagedProjects)
+	}
+	if m.assigned_tasks != nil {
+		edges = append(edges, user.EdgeAssignedTasks)
+	}
+	if m.created_tasks != nil {
+		edges = append(edges, user.EdgeCreatedTasks)
+	}
+	if m.memberships != nil {
+		edges = append(edges, user.EdgeMemberships)
 	}
 	if m.comments != nil {
 		edges = append(edges, user.EdgeComments)
@@ -9451,6 +9864,12 @@ func (m *UserMutation) AddedEdges() []string {
 	if m.audit_logs != nil {
 		edges = append(edges, user.EdgeAuditLogs)
 	}
+	if m.granted_support_access_grants != nil {
+		edges = append(edges, user.EdgeGrantedSupportAccessGrants)
+	}
+	if m.received_support_access_grants != nil {
+		edges = append(edges, user.EdgeReceivedSupportAccessGrants)
+	}
 	return edges
 }
 
@@ -9462,9 +9881,27 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 		if id := m.tenant; id != nil {
 			return []ent.Value{*id}
 		}
-	case user.EdgeProjectMembers:
-		ids := make([]ent.Value, 0, len(m.project_members))
-		for id := range m.project_members {
+	case user.EdgeManagedProjects:
+		ids := make([]ent.Value, 0, len(m.managed_projects))
+		for id := range m.managed_projects {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAssignedTasks:
+		ids := make([]ent.Value, 0, len(m.assigned_tasks))
+		for id := range m.assigned_tasks {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeCreatedTasks:
+		ids := make([]ent.Value, 0, len(m.created_tasks))
+		for id := range m.created_tasks {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeMemberships:
+		ids := make([]ent.Value, 0, len(m.memberships))
+		for id := range m.memberships {
 			ids = append(ids, id)
 		}
 		return ids
@@ -9492,15 +9929,36 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeGrantedSupportAccessGrants:
+		ids := make([]ent.Value, 0, len(m.granted_support_access_grants))
+		for id := range m.granted_support_access_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeReceivedSupportAccessGrants:
+		ids := make([]ent.Value, 0, len(m.received_support_access_grants))
+		for id := range m.received_support_access_grants {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 6)
-	if m.removedproject_members != nil {
-		edges = append(edges, user.EdgeProjectMembers)
+	edges := make([]string, 0, 11)
+	if m.removedmanaged_projects != nil {
+		edges = append(edges, user.EdgeManagedProjects)
+	}
+	if m.removedassigned_tasks != nil {
+		edges = append(edges, user.EdgeAssignedTasks)
+	}
+	if m.removedcreated_tasks != nil {
+		edges = append(edges, user.EdgeCreatedTasks)
+	}
+	if m.removedmemberships != nil {
+		edges = append(edges, user.EdgeMemberships)
 	}
 	if m.removedcomments != nil {
 		edges = append(edges, user.EdgeComments)
@@ -9514,6 +9972,12 @@ func (m *UserMutation) RemovedEdges() []string {
 	if m.removedaudit_logs != nil {
 		edges = append(edges, user.EdgeAuditLogs)
 	}
+	if m.removedgranted_support_access_grants != nil {
+		edges = append(edges, user.EdgeGrantedSupportAccessGrants)
+	}
+	if m.removedreceived_support_access_grants != nil {
+		edges = append(edges, user.EdgeReceivedSupportAccessGrants)
+	}
 	return edges
 }
 
@@ -9521,9 +9985,27 @@ func (m *UserMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
-	case user.EdgeProjectMembers:
-		ids := make([]ent.Value, 0, len(m.removedproject_members))
-		for id := range m.removedproject_members {
+	case user.EdgeManagedProjects:
+		ids := make([]ent.Value, 0, len(m.removedmanaged_projects))
+		for id := range m.removedmanaged_projects {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAssignedTasks:
+		ids := make([]ent.Value, 0, len(m.removedassigned_tasks))
+		for id := range m.removedassigned_tasks {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeCreatedTasks:
+		ids := make([]ent.Value, 0, len(m.removedcreated_tasks))
+		for id := range m.removedcreated_tasks {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeMemberships:
+		ids := make([]ent.Value, 0, len(m.removedmemberships))
+		for id := range m.removedmemberships {
 			ids = append(ids, id)
 		}
 		return ids
@@ -9551,18 +10033,39 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeGrantedSupportAccessGrants:
+		ids := make([]ent.Value, 0, len(m.removedgranted_support_access_grants))
+		for id := range m.removedgranted_support_access_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeReceivedSupportAccessGrants:
+		ids := make([]ent.Value, 0, len(m.removedreceived_support_access_grants))
+		for id := range m.removedreceived_support_access_grants {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 11)
 	if m.clearedtenant {
 		edges = append(edges, user.EdgeTenant)
 	}
-	if m.clearedproject_members {
-		edges = append(edges, user.EdgeProjectMembers)
+	if m.clearedmanaged_projects {
+		edges = append(edges, user.EdgeManagedProjects)
+	}
+	if m.clearedassigned_tasks {
+		edges = append(edges, user.EdgeAssignedTasks)
+	}
+	if m.clearedcreated_tasks {
+		edges = append(edges, user.EdgeCreatedTasks)
+	}
+	if m.clearedmemberships {
+		edges = append(edges, user.EdgeMemberships)
 	}
 	if m.clearedcomments {
 		edges = append(edges, user.EdgeComments)
@@ -9576,6 +10079,12 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedaudit_logs {
 		edges = append(edges, user.EdgeAuditLogs)
 	}
+	if m.clearedgranted_support_access_grants {
+		edges = append(edges, user.EdgeGrantedSupportAccessGrants)
+	}
+	if m.clearedreceived_support_access_grants {
+		edges = append(edges, user.EdgeReceivedSupportAccessGrants)
+	}
 	return edges
 }
 
@@ -9585,8 +10094,14 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 	switch name {
 	case user.EdgeTenant:
 		return m.clearedtenant
-	case user.EdgeProjectMembers:
-		return m.clearedproject_members
+	case user.EdgeManagedProjects:
+		return m.clearedmanaged_projects
+	case user.EdgeAssignedTasks:
+		return m.clearedassigned_tasks
+	case user.EdgeCreatedTasks:
+		return m.clearedcreated_tasks
+	case user.EdgeMemberships:
+		return m.clearedmemberships
 	case user.EdgeComments:
 		return m.clearedcomments
 	case user.EdgeAttachments:
@@ -9595,6 +10110,10 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearednotifications
 	case user.EdgeAuditLogs:
 		return m.clearedaudit_logs
+	case user.EdgeGrantedSupportAccessGrants:
+		return m.clearedgranted_support_access_grants
+	case user.EdgeReceivedSupportAccessGrants:
+		return m.clearedreceived_support_access_grants
 	}
 	return false
 }
@@ -9617,8 +10136,17 @@ func (m *UserMutation) ResetEdge(name string) error {
 	case user.EdgeTenant:
 		m.ResetTenant()
 		return nil
-	case user.EdgeProjectMembers:
-		m.ResetProjectMembers()
+	case user.EdgeManagedProjects:
+		m.ResetManagedProjects()
+		return nil
+	case user.EdgeAssignedTasks:
+		m.ResetAssignedTasks()
+		return nil
+	case user.EdgeCreatedTasks:
+		m.ResetCreatedTasks()
+		return nil
+	case user.EdgeMemberships:
+		m.ResetMemberships()
 		return nil
 	case user.EdgeComments:
 		m.ResetComments()
@@ -9631,6 +10159,12 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeAuditLogs:
 		m.ResetAuditLogs()
+		return nil
+	case user.EdgeGrantedSupportAccessGrants:
+		m.ResetGrantedSupportAccessGrants()
+		return nil
+	case user.EdgeReceivedSupportAccessGrants:
+		m.ResetReceivedSupportAccessGrants()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

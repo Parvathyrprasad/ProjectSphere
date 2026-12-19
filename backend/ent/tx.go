@@ -12,12 +12,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
-	// Attachment is the client for interacting with the Attachment builders.
-	Attachment *AttachmentClient
 	// AuditLog is the client for interacting with the AuditLog builders.
 	AuditLog *AuditLogClient
-	// Comment is the client for interacting with the Comment builders.
-	Comment *CommentClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
 	// Project is the client for interacting with the Project builders.
@@ -28,6 +24,10 @@ type Tx struct {
 	SupportAccessGrant *SupportAccessGrantClient
 	// Task is the client for interacting with the Task builders.
 	Task *TaskClient
+	// TaskAttachment is the client for interacting with the TaskAttachment builders.
+	TaskAttachment *TaskAttachmentClient
+	// TaskComment is the client for interacting with the TaskComment builders.
+	TaskComment *TaskCommentClient
 	// Tenant is the client for interacting with the Tenant builders.
 	Tenant *TenantClient
 	// User is the client for interacting with the User builders.
@@ -163,14 +163,14 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
-	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.AuditLog = NewAuditLogClient(tx.config)
-	tx.Comment = NewCommentClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)
 	tx.ProjectMember = NewProjectMemberClient(tx.config)
 	tx.SupportAccessGrant = NewSupportAccessGrantClient(tx.config)
 	tx.Task = NewTaskClient(tx.config)
+	tx.TaskAttachment = NewTaskAttachmentClient(tx.config)
+	tx.TaskComment = NewTaskCommentClient(tx.config)
 	tx.Tenant = NewTenantClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 }
@@ -182,7 +182,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Attachment.QueryXXX(), the query will be executed
+// applies a query, for example: AuditLog.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

@@ -11,7 +11,9 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,16 +22,21 @@ import (
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
+
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
-	"github.com/projectsphere/backend/ent"
 	_ "github.com/projectsphere/backend/docs"
+	"github.com/projectsphere/backend/ent"
 	"github.com/projectsphere/backend/internal/config"
 	"github.com/projectsphere/backend/internal/handler"
 	"github.com/projectsphere/backend/internal/middleware"
+	"github.com/projectsphere/backend/internal/repository"
+	"github.com/projectsphere/backend/internal/service"
 )
 
+// healthHandler checks the API's database connectivity.
+//
 // @Summary Health check
 // @Description Returns API and database health status.
 // @Tags health
@@ -39,102 +46,656 @@ import (
 // @Router /health [get]
 func healthHandler(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(
+			c.Request.Context(),
+			2*time.Second,
+		)
 		defer cancel()
+
 		if err := db.PingContext(ctx); err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "degraded", "db": "down"})
+			slog.Warn(
+				"health check failed",
+				"error", err,
+			)
+
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"status": "degraded",
+				"db":     "down",
+			})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "up", "db": "ok"})
+
+		c.JSON(http.StatusOK, gin.H{
+			"status": "up",
+			"db":     "ok",
+		})
 	}
 }
 
 func main() {
+	if err := run(); err != nil {
+		slog.Error(
+			"ProjectSphere server stopped",
+			"error", err,
+		)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	// 1. Load application configuration.
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
-	}
-	if cfg.GinMode == "release" {
-		gin.SetMode(gin.ReleaseMode)
+		return fmt.Errorf("loading configuration: %w", err)
 	}
 
-	// Ent client (ORM + migrations)
+	// 2. Configure structured JSON logging.
+	logLevel := slog.LevelInfo
+
+	if cfg.GinMode == gin.DebugMode {
+		logLevel = slog.LevelDebug
+	}
+
+	logger := slog.New(
+		slog.NewJSONHandler(
+			os.Stdout,
+			&slog.HandlerOptions{
+				Level: logLevel,
+			},
+		),
+	)
+
+	slog.SetDefault(logger)
+
+	slog.Info("Starting ProjectSphere API")
+
+	// 3. Configure Gin mode.
+	switch cfg.GinMode {
+	case gin.DebugMode, gin.ReleaseMode, gin.TestMode:
+		gin.SetMode(cfg.GinMode)
+	default:
+		return fmt.Errorf("invalid GIN_MODE: %s", cfg.GinMode)
+	}
+
+	// 4. Connect to PostgreSQL using Ent.
 	client, err := ent.Open("postgres", cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("ent open: %v", err)
+		return fmt.Errorf("opening Ent database connection: %w", err)
 	}
 	defer client.Close()
 
-	if err := client.Schema.Create(context.Background()); err != nil {
-		log.Fatalf("schema create: %v", err)
-	}
+	// Database schema changes are managed by cmd/migrate.
+	// Do not run client.Schema.Create() during server startup.
 
-	// database/sql handle for health pings
+	// 5. Open database/sql connection for health checks.
 	db, err := sql.Open("postgres", cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("sql open: %v", err)
+		return fmt.Errorf("opening SQL database connection: %w", err)
 	}
 	defer db.Close()
 
-	pingCtx, cancelPing := context.WithTimeout(context.Background(), 2*time.Second)
-	if err := db.PingContext(pingCtx); err != nil {
-		log.Printf("warning: db ping failed at startup: %v", err)
-	} else {
-		log.Printf("db ping ok")
-	}
+	// 6. Verify PostgreSQL connectivity.
+	pingCtx, cancelPing := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+
+	err = db.PingContext(pingCtx)
 	cancelPing()
 
+	if err != nil {
+		return fmt.Errorf("PostgreSQL health check failed: %w", err)
+	}
+
+	slog.Info("PostgreSQL connection established")
+
+	// 7. Initialize the Gin router.
 	router := gin.New()
-	router.Use(gin.Recovery(), gin.Logger(), middleware.CORS(cfg.CORSOrigins, cfg.FrontendURL))
 
-	// Swagger UI
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	router.Use(
+		gin.Recovery(),
+		middleware.RequestLogger(),
+		middleware.CORS(
+			cfg.CORSOrigins,
+			cfg.FrontendURL,
+		),
+	)
 
-	// Health check (handler defined above with swag annotations)
+	// 8. Swagger documentation.
+	router.GET(
+		"/swagger/*any",
+		ginSwagger.WrapHandler(swaggerFiles.Handler),
+	)
+
+	// 9. Health endpoints.
+	router.GET("/health", healthHandler(db))
 	router.GET("/api/v1/health", healthHandler(db))
 
-	// Auth: login
-	authH := &handler.AuthHandler{Client: client, JWTSecret: cfg.JWTSecret}
-	router.POST("/api/v1/auth/login", authH.Login)
+	// 10. Authentication handlers.
+	authHandler := &handler.AuthHandler{
+		Client:    client,
+		JWTSecret: cfg.JWTSecret,
+	}
 
-	// Admin: support grants (SUPER_ADMIN only)
-	grantsH := &handler.GrantsHandler{Client: client}
+	// Public login endpoint.
+	router.POST(
+		"/api/v1/auth/login",
+		authHandler.Login,
+	)
+
+	// Authenticated current-user profile.
+	router.GET(
+		"/api/v1/auth/me",
+		middleware.Auth(client, cfg.JWTSecret),
+		authHandler.Me,
+	)
+
+	// 11. Initialize Super Admin handlers.
+	grantsHandler := &handler.GrantsHandler{
+		Client: client,
+	}
+
+	// Initialize Tenant Repository, Service and Handler.
+	tenantRepository := repository.NewTenantRepository(client)
+
+	tenantService := service.NewTenantService(
+		tenantRepository,
+	)
+
+	tenantHandler := handler.NewTenantHandler(
+		tenantService,
+	)
+
+	// Initialize Dashboard Repository, Service and Handler.
+	dashboardRepository := repository.NewDashboardRepository(client)
+
+	dashboardService := service.NewDashboardService(
+		dashboardRepository,
+	)
+
+	dashboardHandler := handler.NewDashboardHandler(
+		dashboardService,
+	)
+
+	// Initialize Audit Repository, Service and Handler.
+	auditRepository := repository.NewAuditRepository(client)
+
+	auditService := service.NewAuditService(
+		auditRepository,
+	)
+
+	auditHandler := handler.NewAuditHandler(
+		auditService,
+	)
+
+	// All routes in this group require an authenticated Super Admin.
 	admin := router.Group("/api/v1/admin")
-	admin.Use(middleware.Auth(cfg.JWTSecret), middleware.RequireRole("SUPER_ADMIN"))
+
+	admin.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.RequireRole("SUPER_ADMIN"),
+	)
+
 	{
-		admin.POST("/support-grants", grantsH.Create)
-		admin.GET("/support-grants", grantsH.List)
-		admin.POST("/support-grants/:id/revoke", grantsH.Revoke)
+		// Support-grant management.
+		admin.POST(
+			"/support-grants",
+			grantsHandler.Create,
+		)
+
+		admin.GET(
+			"/support-grants",
+			grantsHandler.List,
+		)
+
+		admin.POST(
+			"/support-grants/:id/revoke",
+			grantsHandler.Revoke,
+		)
+
+		// Super Admin tenant management.
+		admin.GET(
+			"/tenants",
+			tenantHandler.List,
+		)
+
+		admin.POST(
+			"/tenants",
+			tenantHandler.Create,
+		)
+
+		admin.PATCH(
+			"/tenants/:id/status",
+			tenantHandler.UpdateStatus,
+		)
+
+		// Super Admin platform dashboard.
+		admin.GET(
+			"/dashboard",
+			dashboardHandler.SuperAdmin,
+		)
+
+		// Super Admin can view audit logs across all tenants.
+		admin.GET(
+			"/audit-logs",
+			auditHandler.ListAll,
+		)
 	}
 
-	// Tenant routes: Auth + SupportAccess
-	tenant := router.Group("/api/v1/tenant")
-	tenant.Use(middleware.Auth(cfg.JWTSecret), middleware.SupportAccess(client))
+	// Tenant audit logs are limited to the authenticated tenant.
+	// Only organization admins can view their tenant's audit history.
+	auditRoutes := router.Group("/api/v1/audit-logs")
+
+	auditRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole("ORG_ADMIN"),
+	)
+
+	auditRoutes.GET(
+		"",
+		auditHandler.ListTenant,
+	)
+
+	// 12. Register authenticated Tenant Dashboard route.
+	//
+	// Auth verifies the current user's identity.
+	// SupportAccess establishes the authorized tenant context.
+	// RequireRole restricts this dashboard to organization admins.
+	dashboardRoutes := router.Group("/api/v1/dashboard")
+
+	dashboardRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole("ORG_ADMIN"),
+	)
+
+	dashboardRoutes.GET(
+		"",
+		dashboardHandler.Tenant,
+	)
+
+	// 13. Initialize Project Repository, Service and Handler.
+	projectRepository := repository.NewProjectRepository(client)
+
+	projectService := service.NewProjectService(
+		projectRepository,
+	)
+
+	projectHandler := handler.NewProjectHandler(
+		projectService,
+	)
+
+	// 14. Register authenticated Project API routes.
+	//
+	// Auth verifies the user's JWT and current database identity.
+	// SupportAccess establishes the authorized tenant context.
+	// RequireRole checks the user's current role.
+	projectRoutes := router.Group("/api/v1/projects")
+
+	projectRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(
+			"SUPER_ADMIN",
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+			"TEAM_MEMBER",
+		),
+	)
+
 	{
-		tenant.GET("/projects", func(c *gin.Context) {
-			tid := c.GetString("tenant_id")
-			c.JSON(http.StatusOK, gin.H{"tenant_id": tid, "projects": []string{}})
-		})
+		// List tenant projects with search, filtering and pagination.
+		projectRoutes.GET(
+			"",
+			projectHandler.List,
+		)
+
+		// Retrieve one project within the authenticated tenant.
+		projectRoutes.GET(
+			"/:id",
+			projectHandler.Get,
+		)
+
+		// Create a project.
+		projectRoutes.POST(
+			"",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			projectHandler.Create,
+		)
+
+		// Update a project.
+		projectRoutes.PUT(
+			"/:id",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			projectHandler.Update,
+		)
+
+		// Delete a project.
+		projectRoutes.DELETE(
+			"/:id",
+			middleware.RequireRole("ORG_ADMIN"),
+			projectHandler.Delete,
+		)
 	}
 
-	srv := &http.Server{
+	// 15. Initialize User Repository, Service and Handler.
+	userRepository := repository.NewUserRepository(client)
+
+	userService := service.NewUserService(
+		userRepository,
+	)
+
+	userHandler := handler.NewUserHandler(
+		userService,
+	)
+
+	// 16. Register authenticated User Management routes.
+	//
+	// Auth verifies the user's identity.
+	// SupportAccess establishes the authorized tenant context.
+	// Only organization admins can manage tenant users.
+	userRoutes := router.Group("/api/v1/users")
+
+	userRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole("ORG_ADMIN"),
+	)
+
+	{
+		// List users belonging to the authenticated tenant.
+		userRoutes.GET(
+			"",
+			userHandler.List,
+		)
+
+		// Retrieve one user belonging to the authenticated tenant.
+		userRoutes.GET(
+			"/:id",
+			userHandler.Get,
+		)
+
+		// Create a user inside the authenticated organization.
+		userRoutes.POST(
+			"",
+			userHandler.Create,
+		)
+
+		// Update an organization user's details.
+		userRoutes.PUT(
+			"/:id",
+			userHandler.Update,
+		)
+
+		// Safely deactivate an organization user.
+		userRoutes.DELETE(
+			"/:id",
+			userHandler.Delete,
+		)
+	}
+
+	// 17. Initialize Task Repository, Service and Handler.
+	taskRepository := repository.NewTaskRepository(client)
+
+	taskService := service.NewTaskService(
+		taskRepository,
+	)
+
+	taskHandler := handler.NewTaskHandler(
+		taskService,
+	)
+
+	// Initialize Task Comment Repository, Service and Handler.
+	taskCommentRepository := repository.NewTaskCommentRepository(client)
+
+	taskCommentService := service.NewTaskCommentService(
+		taskCommentRepository,
+	)
+
+	taskCommentHandler := handler.NewTaskCommentHandler(
+		taskCommentService,
+	)
+
+	// Initialize Task Attachment Repository, Service and Handler.
+	taskAttachmentRepository := repository.NewTaskAttachmentRepository(client)
+
+	taskAttachmentService := service.NewTaskAttachmentService(
+		taskAttachmentRepository,
+	)
+
+	taskAttachmentHandler := handler.NewTaskAttachmentHandler(
+		taskAttachmentService,
+	)
+
+	// 18. Register authenticated Task Management routes.
+	//
+	// Auth verifies the user's JWT and current database identity.
+	// SupportAccess establishes the authorized tenant context.
+	// RequireRole enforces task, comment and attachment access.
+	taskRoutes := router.Group("/api/v1/tasks")
+
+	taskRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+			"TEAM_MEMBER",
+		),
+	)
+
+	{
+		// View tasks: all tenant roles.
+		taskRoutes.GET(
+			"",
+			taskHandler.List,
+		)
+
+		taskRoutes.GET(
+			"/:id",
+			taskHandler.Get,
+		)
+
+		// Create tasks: organization admins and project managers.
+		taskRoutes.POST(
+			"",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			taskHandler.Create,
+		)
+
+		// Update tasks: organization admins and project managers.
+		taskRoutes.PUT(
+			"/:id",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			taskHandler.Update,
+		)
+
+		// Delete tasks: organization admins and project managers.
+		taskRoutes.DELETE(
+			"/:id",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			taskHandler.Delete,
+		)
+
+		// List comments belonging to a task.
+		// All authenticated tenant roles can view comments.
+		taskRoutes.GET(
+			"/:id/comments",
+			taskCommentHandler.List,
+		)
+
+		// Create a comment on a task.
+		// All authenticated tenant roles can create comments.
+		taskRoutes.POST(
+			"/:id/comments",
+			taskCommentHandler.Create,
+		)
+
+		// List attachments belonging to a task.
+		// All authenticated tenant roles can view attachments.
+		taskRoutes.GET(
+			"/:id/attachments",
+			taskAttachmentHandler.List,
+		)
+
+		// Upload an attachment to a task.
+		// All authenticated tenant roles can upload attachments.
+		taskRoutes.POST(
+			"/:id/attachments",
+			taskAttachmentHandler.Upload,
+		)
+
+		// Download an attachment.
+		// All authenticated tenant roles can download attachments.
+		taskRoutes.GET(
+			"/:id/attachments/:attachment_id/download",
+			taskAttachmentHandler.Download,
+		)
+
+		// Delete an attachment.
+		// Only organization admins and project managers can delete.
+		taskRoutes.DELETE(
+			"/:id/attachments/:attachment_id",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			taskAttachmentHandler.Delete,
+		)
+	}
+
+	// 19. Initialize Notification Repository, Service and Handler.
+	notificationRepository := repository.NewNotificationRepository(client)
+
+	notificationService := service.NewNotificationService(
+		notificationRepository,
+	)
+
+	notificationHandler := handler.NewNotificationHandler(
+		notificationService,
+	)
+
+	// 20. Register authenticated Notification API routes.
+	//
+	// Auth verifies the user's identity.
+	// SupportAccess establishes the authorized tenant context.
+	// The repository additionally filters by tenant ID and user ID.
+	notificationRoutes := router.Group("/api/v1/notifications")
+
+	notificationRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+			"TEAM_MEMBER",
+		),
+	)
+
+	{
+		// List notifications belonging to the authenticated user.
+		notificationRoutes.GET(
+			"",
+			notificationHandler.List,
+		)
+
+		// Get unread notification count.
+		notificationRoutes.GET(
+			"/unread-count",
+			notificationHandler.UnreadCount,
+		)
+
+		// Mark one notification as read.
+		notificationRoutes.PATCH(
+			"/:id/read",
+			notificationHandler.MarkRead,
+		)
+
+		// Mark all notifications as read.
+		notificationRoutes.PATCH(
+			"/read-all",
+			notificationHandler.MarkAllRead,
+		)
+	}
+
+	// 21. Configure the HTTP server.
+	server := &http.Server{
 		Addr:              "0.0.0.0:" + cfg.Port,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
+	// 22. Start the HTTP server.
+	serverErrors := make(chan error, 1)
+
 	go func() {
-		log.Printf("listening on %s", srv.Addr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("listen: %v", err)
+		slog.Info(
+			"ProjectSphere API listening",
+			"address", server.Addr,
+			"mode", cfg.GinMode,
+		)
+
+		err := server.ListenAndServe()
+
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErrors <- err
 		}
 	}()
 
+	// 23. Handle operating-system shutdown signals.
 	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-	log.Println("shutting down...")
-	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(shutCtx)
+
+	signal.Notify(
+		quit,
+		syscall.SIGINT,
+		syscall.SIGTERM,
+	)
+
+	defer signal.Stop(quit)
+
+	select {
+	case sig := <-quit:
+		slog.Info(
+			"Shutdown signal received",
+			"signal", sig.String(),
+		)
+
+	case err := <-serverErrors:
+		return fmt.Errorf("HTTP server failed: %w", err)
+	}
+
+	// 24. Graceful shutdown.
+	shutdownCtx, cancelShutdown := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+	defer cancelShutdown()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		_ = server.Close()
+		return fmt.Errorf("graceful shutdown failed: %w", err)
+	}
+
+	slog.Info("ProjectSphere API stopped successfully")
+
+	return nil
 }

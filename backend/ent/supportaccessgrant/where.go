@@ -131,26 +131,6 @@ func GrantedByNotIn(vs ...uuid.UUID) predicate.SupportAccessGrant {
 	return predicate.SupportAccessGrant(sql.FieldNotIn(FieldGrantedBy, vs...))
 }
 
-// GrantedByGT applies the GT predicate on the "granted_by" field.
-func GrantedByGT(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldGT(FieldGrantedBy, v))
-}
-
-// GrantedByGTE applies the GTE predicate on the "granted_by" field.
-func GrantedByGTE(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldGTE(FieldGrantedBy, v))
-}
-
-// GrantedByLT applies the LT predicate on the "granted_by" field.
-func GrantedByLT(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldLT(FieldGrantedBy, v))
-}
-
-// GrantedByLTE applies the LTE predicate on the "granted_by" field.
-func GrantedByLTE(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldLTE(FieldGrantedBy, v))
-}
-
 // GrantedToEQ applies the EQ predicate on the "granted_to" field.
 func GrantedToEQ(v uuid.UUID) predicate.SupportAccessGrant {
 	return predicate.SupportAccessGrant(sql.FieldEQ(FieldGrantedTo, v))
@@ -169,26 +149,6 @@ func GrantedToIn(vs ...uuid.UUID) predicate.SupportAccessGrant {
 // GrantedToNotIn applies the NotIn predicate on the "granted_to" field.
 func GrantedToNotIn(vs ...uuid.UUID) predicate.SupportAccessGrant {
 	return predicate.SupportAccessGrant(sql.FieldNotIn(FieldGrantedTo, vs...))
-}
-
-// GrantedToGT applies the GT predicate on the "granted_to" field.
-func GrantedToGT(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldGT(FieldGrantedTo, v))
-}
-
-// GrantedToGTE applies the GTE predicate on the "granted_to" field.
-func GrantedToGTE(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldGTE(FieldGrantedTo, v))
-}
-
-// GrantedToLT applies the LT predicate on the "granted_to" field.
-func GrantedToLT(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldLT(FieldGrantedTo, v))
-}
-
-// GrantedToLTE applies the LTE predicate on the "granted_to" field.
-func GrantedToLTE(v uuid.UUID) predicate.SupportAccessGrant {
-	return predicate.SupportAccessGrant(sql.FieldLTE(FieldGrantedTo, v))
 }
 
 // ReasonEQ applies the EQ predicate on the "reason" field.
@@ -401,6 +361,52 @@ func HasTenant() predicate.SupportAccessGrant {
 func HasTenantWith(preds ...predicate.Tenant) predicate.SupportAccessGrant {
 	return predicate.SupportAccessGrant(func(s *sql.Selector) {
 		step := newTenantStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasGrantingUser applies the HasEdge predicate on the "granting_user" edge.
+func HasGrantingUser() predicate.SupportAccessGrant {
+	return predicate.SupportAccessGrant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, GrantingUserTable, GrantingUserColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasGrantingUserWith applies the HasEdge predicate on the "granting_user" edge with a given conditions (other predicates).
+func HasGrantingUserWith(preds ...predicate.User) predicate.SupportAccessGrant {
+	return predicate.SupportAccessGrant(func(s *sql.Selector) {
+		step := newGrantingUserStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasReceivingUser applies the HasEdge predicate on the "receiving_user" edge.
+func HasReceivingUser() predicate.SupportAccessGrant {
+	return predicate.SupportAccessGrant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ReceivingUserTable, ReceivingUserColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReceivingUserWith applies the HasEdge predicate on the "receiving_user" edge with a given conditions (other predicates).
+func HasReceivingUserWith(preds ...predicate.User) predicate.SupportAccessGrant {
+	return predicate.SupportAccessGrant(func(s *sql.Selector) {
+		step := newReceivingUserStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

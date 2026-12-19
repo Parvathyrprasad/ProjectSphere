@@ -12,14 +12,15 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
 	"github.com/projectsphere/backend/ent/auditlog"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/notification"
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
+	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
@@ -34,6 +35,12 @@ type TenantUpdate struct {
 // Where appends a list predicates to the TenantUpdate builder.
 func (_u *TenantUpdate) Where(ps ...predicate.Tenant) *TenantUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *TenantUpdate) SetUpdatedAt(v time.Time) *TenantUpdate {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -79,32 +86,6 @@ func (_u *TenantUpdate) SetNillableContactEmail(v *string) *TenantUpdate {
 	return _u
 }
 
-// ClearContactEmail clears the value of the "contact_email" field.
-func (_u *TenantUpdate) ClearContactEmail() *TenantUpdate {
-	_u.mutation.ClearContactEmail()
-	return _u
-}
-
-// SetContactPhone sets the "contact_phone" field.
-func (_u *TenantUpdate) SetContactPhone(v string) *TenantUpdate {
-	_u.mutation.SetContactPhone(v)
-	return _u
-}
-
-// SetNillableContactPhone sets the "contact_phone" field if the given value is not nil.
-func (_u *TenantUpdate) SetNillableContactPhone(v *string) *TenantUpdate {
-	if v != nil {
-		_u.SetContactPhone(*v)
-	}
-	return _u
-}
-
-// ClearContactPhone clears the value of the "contact_phone" field.
-func (_u *TenantUpdate) ClearContactPhone() *TenantUpdate {
-	_u.mutation.ClearContactPhone()
-	return _u
-}
-
 // SetStatus sets the "status" field.
 func (_u *TenantUpdate) SetStatus(v tenant.Status) *TenantUpdate {
 	_u.mutation.SetStatus(v)
@@ -116,12 +97,6 @@ func (_u *TenantUpdate) SetNillableStatus(v *tenant.Status) *TenantUpdate {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *TenantUpdate) SetUpdatedAt(v time.Time) *TenantUpdate {
-	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -155,6 +130,21 @@ func (_u *TenantUpdate) AddProjects(v ...*Project) *TenantUpdate {
 	return _u.AddProjectIDs(ids...)
 }
 
+// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
+func (_u *TenantUpdate) AddProjectMemberIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.AddProjectMemberIDs(ids...)
+	return _u
+}
+
+// AddProjectMembers adds the "project_members" edges to the ProjectMember entity.
+func (_u *TenantUpdate) AddProjectMembers(v ...*ProjectMember) *TenantUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddProjectMemberIDs(ids...)
+}
+
 // AddTaskIDs adds the "tasks" edge to the Task entity by IDs.
 func (_u *TenantUpdate) AddTaskIDs(ids ...uuid.UUID) *TenantUpdate {
 	_u.mutation.AddTaskIDs(ids...)
@@ -170,34 +160,34 @@ func (_u *TenantUpdate) AddTasks(v ...*Task) *TenantUpdate {
 	return _u.AddTaskIDs(ids...)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
-func (_u *TenantUpdate) AddCommentIDs(ids ...uuid.UUID) *TenantUpdate {
-	_u.mutation.AddCommentIDs(ids...)
+// AddTaskCommentIDs adds the "task_comments" edge to the TaskComment entity by IDs.
+func (_u *TenantUpdate) AddTaskCommentIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.AddTaskCommentIDs(ids...)
 	return _u
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_u *TenantUpdate) AddComments(v ...*Comment) *TenantUpdate {
+// AddTaskComments adds the "task_comments" edges to the TaskComment entity.
+func (_u *TenantUpdate) AddTaskComments(v ...*TaskComment) *TenantUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddCommentIDs(ids...)
+	return _u.AddTaskCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
-func (_u *TenantUpdate) AddAttachmentIDs(ids ...uuid.UUID) *TenantUpdate {
-	_u.mutation.AddAttachmentIDs(ids...)
+// AddTaskAttachmentIDs adds the "task_attachments" edge to the TaskAttachment entity by IDs.
+func (_u *TenantUpdate) AddTaskAttachmentIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.AddTaskAttachmentIDs(ids...)
 	return _u
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_u *TenantUpdate) AddAttachments(v ...*Attachment) *TenantUpdate {
+// AddTaskAttachments adds the "task_attachments" edges to the TaskAttachment entity.
+func (_u *TenantUpdate) AddTaskAttachments(v ...*TaskAttachment) *TenantUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddAttachmentIDs(ids...)
+	return _u.AddTaskAttachmentIDs(ids...)
 }
 
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
@@ -292,6 +282,27 @@ func (_u *TenantUpdate) RemoveProjects(v ...*Project) *TenantUpdate {
 	return _u.RemoveProjectIDs(ids...)
 }
 
+// ClearProjectMembers clears all "project_members" edges to the ProjectMember entity.
+func (_u *TenantUpdate) ClearProjectMembers() *TenantUpdate {
+	_u.mutation.ClearProjectMembers()
+	return _u
+}
+
+// RemoveProjectMemberIDs removes the "project_members" edge to ProjectMember entities by IDs.
+func (_u *TenantUpdate) RemoveProjectMemberIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.RemoveProjectMemberIDs(ids...)
+	return _u
+}
+
+// RemoveProjectMembers removes "project_members" edges to ProjectMember entities.
+func (_u *TenantUpdate) RemoveProjectMembers(v ...*ProjectMember) *TenantUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveProjectMemberIDs(ids...)
+}
+
 // ClearTasks clears all "tasks" edges to the Task entity.
 func (_u *TenantUpdate) ClearTasks() *TenantUpdate {
 	_u.mutation.ClearTasks()
@@ -313,46 +324,46 @@ func (_u *TenantUpdate) RemoveTasks(v ...*Task) *TenantUpdate {
 	return _u.RemoveTaskIDs(ids...)
 }
 
-// ClearComments clears all "comments" edges to the Comment entity.
-func (_u *TenantUpdate) ClearComments() *TenantUpdate {
-	_u.mutation.ClearComments()
+// ClearTaskComments clears all "task_comments" edges to the TaskComment entity.
+func (_u *TenantUpdate) ClearTaskComments() *TenantUpdate {
+	_u.mutation.ClearTaskComments()
 	return _u
 }
 
-// RemoveCommentIDs removes the "comments" edge to Comment entities by IDs.
-func (_u *TenantUpdate) RemoveCommentIDs(ids ...uuid.UUID) *TenantUpdate {
-	_u.mutation.RemoveCommentIDs(ids...)
+// RemoveTaskCommentIDs removes the "task_comments" edge to TaskComment entities by IDs.
+func (_u *TenantUpdate) RemoveTaskCommentIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.RemoveTaskCommentIDs(ids...)
 	return _u
 }
 
-// RemoveComments removes "comments" edges to Comment entities.
-func (_u *TenantUpdate) RemoveComments(v ...*Comment) *TenantUpdate {
+// RemoveTaskComments removes "task_comments" edges to TaskComment entities.
+func (_u *TenantUpdate) RemoveTaskComments(v ...*TaskComment) *TenantUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveCommentIDs(ids...)
+	return _u.RemoveTaskCommentIDs(ids...)
 }
 
-// ClearAttachments clears all "attachments" edges to the Attachment entity.
-func (_u *TenantUpdate) ClearAttachments() *TenantUpdate {
-	_u.mutation.ClearAttachments()
+// ClearTaskAttachments clears all "task_attachments" edges to the TaskAttachment entity.
+func (_u *TenantUpdate) ClearTaskAttachments() *TenantUpdate {
+	_u.mutation.ClearTaskAttachments()
 	return _u
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to Attachment entities by IDs.
-func (_u *TenantUpdate) RemoveAttachmentIDs(ids ...uuid.UUID) *TenantUpdate {
-	_u.mutation.RemoveAttachmentIDs(ids...)
+// RemoveTaskAttachmentIDs removes the "task_attachments" edge to TaskAttachment entities by IDs.
+func (_u *TenantUpdate) RemoveTaskAttachmentIDs(ids ...uuid.UUID) *TenantUpdate {
+	_u.mutation.RemoveTaskAttachmentIDs(ids...)
 	return _u
 }
 
-// RemoveAttachments removes "attachments" edges to Attachment entities.
-func (_u *TenantUpdate) RemoveAttachments(v ...*Attachment) *TenantUpdate {
+// RemoveTaskAttachments removes "task_attachments" edges to TaskAttachment entities.
+func (_u *TenantUpdate) RemoveTaskAttachments(v ...*TaskAttachment) *TenantUpdate {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveAttachmentIDs(ids...)
+	return _u.RemoveTaskAttachmentIDs(ids...)
 }
 
 // ClearNotifications clears all "notifications" edges to the Notification entity.
@@ -466,6 +477,11 @@ func (_u *TenantUpdate) check() error {
 			return &ValidationError{Name: "slug", err: fmt.Errorf(`ent: validator failed for field "Tenant.slug": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ContactEmail(); ok {
+		if err := tenant.ContactEmailValidator(v); err != nil {
+			return &ValidationError{Name: "contact_email", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_email": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := tenant.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Tenant.status": %w`, err)}
@@ -486,6 +502,9 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(tenant.FieldName, field.TypeString, value)
 	}
@@ -495,20 +514,8 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.ContactEmail(); ok {
 		_spec.SetField(tenant.FieldContactEmail, field.TypeString, value)
 	}
-	if _u.mutation.ContactEmailCleared() {
-		_spec.ClearField(tenant.FieldContactEmail, field.TypeString)
-	}
-	if value, ok := _u.mutation.ContactPhone(); ok {
-		_spec.SetField(tenant.FieldContactPhone, field.TypeString, value)
-	}
-	if _u.mutation.ContactPhoneCleared() {
-		_spec.ClearField(tenant.FieldContactPhone, field.TypeString)
-	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(tenant.FieldStatus, field.TypeEnum, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -600,6 +607,51 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ProjectMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedProjectMembersIDs(); len(nodes) > 0 && !_u.mutation.ProjectMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProjectMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.TasksCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -645,28 +697,28 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.CommentsCleared() {
+	if _u.mutation.TaskCommentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedCommentsIDs(); len(nodes) > 0 && !_u.mutation.CommentsCleared() {
+	if nodes := _u.mutation.RemovedTaskCommentsIDs(); len(nodes) > 0 && !_u.mutation.TaskCommentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -674,15 +726,15 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.CommentsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.TaskCommentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -690,28 +742,28 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.AttachmentsCleared() {
+	if _u.mutation.TaskAttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedAttachmentsIDs(); len(nodes) > 0 && !_u.mutation.AttachmentsCleared() {
+	if nodes := _u.mutation.RemovedTaskAttachmentsIDs(); len(nodes) > 0 && !_u.mutation.TaskAttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -719,15 +771,15 @@ func (_u *TenantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.AttachmentsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.TaskAttachmentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -890,6 +942,12 @@ type TenantUpdateOne struct {
 	mutation *TenantMutation
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *TenantUpdateOne) SetUpdatedAt(v time.Time) *TenantUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *TenantUpdateOne) SetName(v string) *TenantUpdateOne {
 	_u.mutation.SetName(v)
@@ -932,32 +990,6 @@ func (_u *TenantUpdateOne) SetNillableContactEmail(v *string) *TenantUpdateOne {
 	return _u
 }
 
-// ClearContactEmail clears the value of the "contact_email" field.
-func (_u *TenantUpdateOne) ClearContactEmail() *TenantUpdateOne {
-	_u.mutation.ClearContactEmail()
-	return _u
-}
-
-// SetContactPhone sets the "contact_phone" field.
-func (_u *TenantUpdateOne) SetContactPhone(v string) *TenantUpdateOne {
-	_u.mutation.SetContactPhone(v)
-	return _u
-}
-
-// SetNillableContactPhone sets the "contact_phone" field if the given value is not nil.
-func (_u *TenantUpdateOne) SetNillableContactPhone(v *string) *TenantUpdateOne {
-	if v != nil {
-		_u.SetContactPhone(*v)
-	}
-	return _u
-}
-
-// ClearContactPhone clears the value of the "contact_phone" field.
-func (_u *TenantUpdateOne) ClearContactPhone() *TenantUpdateOne {
-	_u.mutation.ClearContactPhone()
-	return _u
-}
-
 // SetStatus sets the "status" field.
 func (_u *TenantUpdateOne) SetStatus(v tenant.Status) *TenantUpdateOne {
 	_u.mutation.SetStatus(v)
@@ -969,12 +1001,6 @@ func (_u *TenantUpdateOne) SetNillableStatus(v *tenant.Status) *TenantUpdateOne 
 	if v != nil {
 		_u.SetStatus(*v)
 	}
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *TenantUpdateOne) SetUpdatedAt(v time.Time) *TenantUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -1008,6 +1034,21 @@ func (_u *TenantUpdateOne) AddProjects(v ...*Project) *TenantUpdateOne {
 	return _u.AddProjectIDs(ids...)
 }
 
+// AddProjectMemberIDs adds the "project_members" edge to the ProjectMember entity by IDs.
+func (_u *TenantUpdateOne) AddProjectMemberIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.AddProjectMemberIDs(ids...)
+	return _u
+}
+
+// AddProjectMembers adds the "project_members" edges to the ProjectMember entity.
+func (_u *TenantUpdateOne) AddProjectMembers(v ...*ProjectMember) *TenantUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddProjectMemberIDs(ids...)
+}
+
 // AddTaskIDs adds the "tasks" edge to the Task entity by IDs.
 func (_u *TenantUpdateOne) AddTaskIDs(ids ...uuid.UUID) *TenantUpdateOne {
 	_u.mutation.AddTaskIDs(ids...)
@@ -1023,34 +1064,34 @@ func (_u *TenantUpdateOne) AddTasks(v ...*Task) *TenantUpdateOne {
 	return _u.AddTaskIDs(ids...)
 }
 
-// AddCommentIDs adds the "comments" edge to the Comment entity by IDs.
-func (_u *TenantUpdateOne) AddCommentIDs(ids ...uuid.UUID) *TenantUpdateOne {
-	_u.mutation.AddCommentIDs(ids...)
+// AddTaskCommentIDs adds the "task_comments" edge to the TaskComment entity by IDs.
+func (_u *TenantUpdateOne) AddTaskCommentIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.AddTaskCommentIDs(ids...)
 	return _u
 }
 
-// AddComments adds the "comments" edges to the Comment entity.
-func (_u *TenantUpdateOne) AddComments(v ...*Comment) *TenantUpdateOne {
+// AddTaskComments adds the "task_comments" edges to the TaskComment entity.
+func (_u *TenantUpdateOne) AddTaskComments(v ...*TaskComment) *TenantUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddCommentIDs(ids...)
+	return _u.AddTaskCommentIDs(ids...)
 }
 
-// AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
-func (_u *TenantUpdateOne) AddAttachmentIDs(ids ...uuid.UUID) *TenantUpdateOne {
-	_u.mutation.AddAttachmentIDs(ids...)
+// AddTaskAttachmentIDs adds the "task_attachments" edge to the TaskAttachment entity by IDs.
+func (_u *TenantUpdateOne) AddTaskAttachmentIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.AddTaskAttachmentIDs(ids...)
 	return _u
 }
 
-// AddAttachments adds the "attachments" edges to the Attachment entity.
-func (_u *TenantUpdateOne) AddAttachments(v ...*Attachment) *TenantUpdateOne {
+// AddTaskAttachments adds the "task_attachments" edges to the TaskAttachment entity.
+func (_u *TenantUpdateOne) AddTaskAttachments(v ...*TaskAttachment) *TenantUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddAttachmentIDs(ids...)
+	return _u.AddTaskAttachmentIDs(ids...)
 }
 
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
@@ -1145,6 +1186,27 @@ func (_u *TenantUpdateOne) RemoveProjects(v ...*Project) *TenantUpdateOne {
 	return _u.RemoveProjectIDs(ids...)
 }
 
+// ClearProjectMembers clears all "project_members" edges to the ProjectMember entity.
+func (_u *TenantUpdateOne) ClearProjectMembers() *TenantUpdateOne {
+	_u.mutation.ClearProjectMembers()
+	return _u
+}
+
+// RemoveProjectMemberIDs removes the "project_members" edge to ProjectMember entities by IDs.
+func (_u *TenantUpdateOne) RemoveProjectMemberIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.RemoveProjectMemberIDs(ids...)
+	return _u
+}
+
+// RemoveProjectMembers removes "project_members" edges to ProjectMember entities.
+func (_u *TenantUpdateOne) RemoveProjectMembers(v ...*ProjectMember) *TenantUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveProjectMemberIDs(ids...)
+}
+
 // ClearTasks clears all "tasks" edges to the Task entity.
 func (_u *TenantUpdateOne) ClearTasks() *TenantUpdateOne {
 	_u.mutation.ClearTasks()
@@ -1166,46 +1228,46 @@ func (_u *TenantUpdateOne) RemoveTasks(v ...*Task) *TenantUpdateOne {
 	return _u.RemoveTaskIDs(ids...)
 }
 
-// ClearComments clears all "comments" edges to the Comment entity.
-func (_u *TenantUpdateOne) ClearComments() *TenantUpdateOne {
-	_u.mutation.ClearComments()
+// ClearTaskComments clears all "task_comments" edges to the TaskComment entity.
+func (_u *TenantUpdateOne) ClearTaskComments() *TenantUpdateOne {
+	_u.mutation.ClearTaskComments()
 	return _u
 }
 
-// RemoveCommentIDs removes the "comments" edge to Comment entities by IDs.
-func (_u *TenantUpdateOne) RemoveCommentIDs(ids ...uuid.UUID) *TenantUpdateOne {
-	_u.mutation.RemoveCommentIDs(ids...)
+// RemoveTaskCommentIDs removes the "task_comments" edge to TaskComment entities by IDs.
+func (_u *TenantUpdateOne) RemoveTaskCommentIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.RemoveTaskCommentIDs(ids...)
 	return _u
 }
 
-// RemoveComments removes "comments" edges to Comment entities.
-func (_u *TenantUpdateOne) RemoveComments(v ...*Comment) *TenantUpdateOne {
+// RemoveTaskComments removes "task_comments" edges to TaskComment entities.
+func (_u *TenantUpdateOne) RemoveTaskComments(v ...*TaskComment) *TenantUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveCommentIDs(ids...)
+	return _u.RemoveTaskCommentIDs(ids...)
 }
 
-// ClearAttachments clears all "attachments" edges to the Attachment entity.
-func (_u *TenantUpdateOne) ClearAttachments() *TenantUpdateOne {
-	_u.mutation.ClearAttachments()
+// ClearTaskAttachments clears all "task_attachments" edges to the TaskAttachment entity.
+func (_u *TenantUpdateOne) ClearTaskAttachments() *TenantUpdateOne {
+	_u.mutation.ClearTaskAttachments()
 	return _u
 }
 
-// RemoveAttachmentIDs removes the "attachments" edge to Attachment entities by IDs.
-func (_u *TenantUpdateOne) RemoveAttachmentIDs(ids ...uuid.UUID) *TenantUpdateOne {
-	_u.mutation.RemoveAttachmentIDs(ids...)
+// RemoveTaskAttachmentIDs removes the "task_attachments" edge to TaskAttachment entities by IDs.
+func (_u *TenantUpdateOne) RemoveTaskAttachmentIDs(ids ...uuid.UUID) *TenantUpdateOne {
+	_u.mutation.RemoveTaskAttachmentIDs(ids...)
 	return _u
 }
 
-// RemoveAttachments removes "attachments" edges to Attachment entities.
-func (_u *TenantUpdateOne) RemoveAttachments(v ...*Attachment) *TenantUpdateOne {
+// RemoveTaskAttachments removes "task_attachments" edges to TaskAttachment entities.
+func (_u *TenantUpdateOne) RemoveTaskAttachments(v ...*TaskAttachment) *TenantUpdateOne {
 	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveAttachmentIDs(ids...)
+	return _u.RemoveTaskAttachmentIDs(ids...)
 }
 
 // ClearNotifications clears all "notifications" edges to the Notification entity.
@@ -1332,6 +1394,11 @@ func (_u *TenantUpdateOne) check() error {
 			return &ValidationError{Name: "slug", err: fmt.Errorf(`ent: validator failed for field "Tenant.slug": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ContactEmail(); ok {
+		if err := tenant.ContactEmailValidator(v); err != nil {
+			return &ValidationError{Name: "contact_email", err: fmt.Errorf(`ent: validator failed for field "Tenant.contact_email": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := tenant.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Tenant.status": %w`, err)}
@@ -1369,6 +1436,9 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(tenant.FieldName, field.TypeString, value)
 	}
@@ -1378,20 +1448,8 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 	if value, ok := _u.mutation.ContactEmail(); ok {
 		_spec.SetField(tenant.FieldContactEmail, field.TypeString, value)
 	}
-	if _u.mutation.ContactEmailCleared() {
-		_spec.ClearField(tenant.FieldContactEmail, field.TypeString)
-	}
-	if value, ok := _u.mutation.ContactPhone(); ok {
-		_spec.SetField(tenant.FieldContactPhone, field.TypeString, value)
-	}
-	if _u.mutation.ContactPhoneCleared() {
-		_spec.ClearField(tenant.FieldContactPhone, field.TypeString)
-	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(tenant.FieldStatus, field.TypeEnum, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(tenant.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1483,6 +1541,51 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ProjectMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedProjectMembersIDs(); len(nodes) > 0 && !_u.mutation.ProjectMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProjectMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   tenant.ProjectMembersTable,
+			Columns: []string{tenant.ProjectMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.TasksCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1528,28 +1631,28 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.CommentsCleared() {
+	if _u.mutation.TaskCommentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedCommentsIDs(); len(nodes) > 0 && !_u.mutation.CommentsCleared() {
+	if nodes := _u.mutation.RemovedTaskCommentsIDs(); len(nodes) > 0 && !_u.mutation.TaskCommentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1557,15 +1660,15 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.CommentsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.TaskCommentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.CommentsTable,
-			Columns: []string{tenant.CommentsColumn},
+			Table:   tenant.TaskCommentsTable,
+			Columns: []string{tenant.TaskCommentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskcomment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1573,28 +1676,28 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.AttachmentsCleared() {
+	if _u.mutation.TaskAttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedAttachmentsIDs(); len(nodes) > 0 && !_u.mutation.AttachmentsCleared() {
+	if nodes := _u.mutation.RemovedTaskAttachmentsIDs(); len(nodes) > 0 && !_u.mutation.TaskAttachmentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1602,15 +1705,15 @@ func (_u *TenantUpdateOne) sqlSave(ctx context.Context) (_node *Tenant, err erro
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.AttachmentsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.TaskAttachmentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   tenant.AttachmentsTable,
-			Columns: []string{tenant.AttachmentsColumn},
+			Table:   tenant.TaskAttachmentsTable,
+			Columns: []string{tenant.TaskAttachmentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+				IDSpec: sqlgraph.NewFieldSpec(taskattachment.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // SupportAccessGrantCreate is the builder for creating a SupportAccessGrant entity.
@@ -99,6 +100,28 @@ func (_c *SupportAccessGrantCreate) SetTenant(v *Tenant) *SupportAccessGrantCrea
 	return _c.SetTenantID(v.ID)
 }
 
+// SetGrantingUserID sets the "granting_user" edge to the User entity by ID.
+func (_c *SupportAccessGrantCreate) SetGrantingUserID(id uuid.UUID) *SupportAccessGrantCreate {
+	_c.mutation.SetGrantingUserID(id)
+	return _c
+}
+
+// SetGrantingUser sets the "granting_user" edge to the User entity.
+func (_c *SupportAccessGrantCreate) SetGrantingUser(v *User) *SupportAccessGrantCreate {
+	return _c.SetGrantingUserID(v.ID)
+}
+
+// SetReceivingUserID sets the "receiving_user" edge to the User entity by ID.
+func (_c *SupportAccessGrantCreate) SetReceivingUserID(id uuid.UUID) *SupportAccessGrantCreate {
+	_c.mutation.SetReceivingUserID(id)
+	return _c
+}
+
+// SetReceivingUser sets the "receiving_user" edge to the User entity.
+func (_c *SupportAccessGrantCreate) SetReceivingUser(v *User) *SupportAccessGrantCreate {
+	return _c.SetReceivingUserID(v.ID)
+}
+
 // Mutation returns the SupportAccessGrantMutation object of the builder.
 func (_c *SupportAccessGrantCreate) Mutation() *SupportAccessGrantMutation {
 	return _c.mutation
@@ -172,6 +195,12 @@ func (_c *SupportAccessGrantCreate) check() error {
 	if len(_c.mutation.TenantIDs()) == 0 {
 		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "SupportAccessGrant.tenant"`)}
 	}
+	if len(_c.mutation.GrantingUserIDs()) == 0 {
+		return &ValidationError{Name: "granting_user", err: errors.New(`ent: missing required edge "SupportAccessGrant.granting_user"`)}
+	}
+	if len(_c.mutation.ReceivingUserIDs()) == 0 {
+		return &ValidationError{Name: "receiving_user", err: errors.New(`ent: missing required edge "SupportAccessGrant.receiving_user"`)}
+	}
 	return nil
 }
 
@@ -207,14 +236,6 @@ func (_c *SupportAccessGrantCreate) createSpec() (*SupportAccessGrant, *sqlgraph
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
-	if value, ok := _c.mutation.GrantedBy(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedBy, field.TypeUUID, value)
-		_node.GrantedBy = value
-	}
-	if value, ok := _c.mutation.GrantedTo(); ok {
-		_spec.SetField(supportaccessgrant.FieldGrantedTo, field.TypeUUID, value)
-		_node.GrantedTo = value
-	}
 	if value, ok := _c.mutation.Reason(); ok {
 		_spec.SetField(supportaccessgrant.FieldReason, field.TypeString, value)
 		_node.Reason = value
@@ -246,6 +267,40 @@ func (_c *SupportAccessGrantCreate) createSpec() (*SupportAccessGrant, *sqlgraph
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.TenantID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.GrantingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.GrantingUserTable,
+			Columns: []string{supportaccessgrant.GrantingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.GrantedBy = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReceivingUserIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   supportaccessgrant.ReceivingUserTable,
+			Columns: []string{supportaccessgrant.ReceivingUserColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.GrantedTo = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

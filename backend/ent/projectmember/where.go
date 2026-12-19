@@ -56,6 +56,11 @@ func IDLTE(id uuid.UUID) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldLTE(FieldID, id))
 }
 
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldCreatedAt, v))
+}
+
 // TenantID applies equality check predicate on the "tenant_id" field. It's identical to TenantIDEQ.
 func TenantID(v uuid.UUID) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldEQ(FieldTenantID, v))
@@ -76,9 +81,49 @@ func RoleInProject(v string) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldEQ(FieldRoleInProject, v))
 }
 
-// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
-func CreatedAt(v time.Time) predicate.ProjectMember {
+// JoinedAt applies equality check predicate on the "joined_at" field. It's identical to JoinedAtEQ.
+func JoinedAt(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldJoinedAt, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v time.Time) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLTE(FieldCreatedAt, v))
 }
 
 // TenantIDEQ applies the EQ predicate on the "tenant_id" field.
@@ -99,26 +144,6 @@ func TenantIDIn(vs ...uuid.UUID) predicate.ProjectMember {
 // TenantIDNotIn applies the NotIn predicate on the "tenant_id" field.
 func TenantIDNotIn(vs ...uuid.UUID) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldNotIn(FieldTenantID, vs...))
-}
-
-// TenantIDGT applies the GT predicate on the "tenant_id" field.
-func TenantIDGT(v uuid.UUID) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGT(FieldTenantID, v))
-}
-
-// TenantIDGTE applies the GTE predicate on the "tenant_id" field.
-func TenantIDGTE(v uuid.UUID) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGTE(FieldTenantID, v))
-}
-
-// TenantIDLT applies the LT predicate on the "tenant_id" field.
-func TenantIDLT(v uuid.UUID) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLT(FieldTenantID, v))
-}
-
-// TenantIDLTE applies the LTE predicate on the "tenant_id" field.
-func TenantIDLTE(v uuid.UUID) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLTE(FieldTenantID, v))
 }
 
 // ProjectIDEQ applies the EQ predicate on the "project_id" field.
@@ -226,44 +251,67 @@ func RoleInProjectContainsFold(v string) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldContainsFold(FieldRoleInProject, v))
 }
 
-// CreatedAtEQ applies the EQ predicate on the "created_at" field.
-func CreatedAtEQ(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEQ(FieldCreatedAt, v))
+// JoinedAtEQ applies the EQ predicate on the "joined_at" field.
+func JoinedAtEQ(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldJoinedAt, v))
 }
 
-// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
-func CreatedAtNEQ(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNEQ(FieldCreatedAt, v))
+// JoinedAtNEQ applies the NEQ predicate on the "joined_at" field.
+func JoinedAtNEQ(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNEQ(FieldJoinedAt, v))
 }
 
-// CreatedAtIn applies the In predicate on the "created_at" field.
-func CreatedAtIn(vs ...time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldIn(FieldCreatedAt, vs...))
+// JoinedAtIn applies the In predicate on the "joined_at" field.
+func JoinedAtIn(vs ...time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldIn(FieldJoinedAt, vs...))
 }
 
-// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
-func CreatedAtNotIn(vs ...time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNotIn(FieldCreatedAt, vs...))
+// JoinedAtNotIn applies the NotIn predicate on the "joined_at" field.
+func JoinedAtNotIn(vs ...time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNotIn(FieldJoinedAt, vs...))
 }
 
-// CreatedAtGT applies the GT predicate on the "created_at" field.
-func CreatedAtGT(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGT(FieldCreatedAt, v))
+// JoinedAtGT applies the GT predicate on the "joined_at" field.
+func JoinedAtGT(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGT(FieldJoinedAt, v))
 }
 
-// CreatedAtGTE applies the GTE predicate on the "created_at" field.
-func CreatedAtGTE(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGTE(FieldCreatedAt, v))
+// JoinedAtGTE applies the GTE predicate on the "joined_at" field.
+func JoinedAtGTE(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGTE(FieldJoinedAt, v))
 }
 
-// CreatedAtLT applies the LT predicate on the "created_at" field.
-func CreatedAtLT(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLT(FieldCreatedAt, v))
+// JoinedAtLT applies the LT predicate on the "joined_at" field.
+func JoinedAtLT(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLT(FieldJoinedAt, v))
 }
 
-// CreatedAtLTE applies the LTE predicate on the "created_at" field.
-func CreatedAtLTE(v time.Time) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLTE(FieldCreatedAt, v))
+// JoinedAtLTE applies the LTE predicate on the "joined_at" field.
+func JoinedAtLTE(v time.Time) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLTE(FieldJoinedAt, v))
+}
+
+// HasTenant applies the HasEdge predicate on the "tenant" edge.
+func HasTenant() predicate.ProjectMember {
+	return predicate.ProjectMember(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, TenantTable, TenantColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTenantWith applies the HasEdge predicate on the "tenant" edge with a given conditions (other predicates).
+func HasTenantWith(preds ...predicate.Tenant) predicate.ProjectMember {
+	return predicate.ProjectMember(func(s *sql.Selector) {
+		step := newTenantStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // HasProject applies the HasEdge predicate on the "project" edge.

@@ -56,6 +56,16 @@ func IDLTE(id uuid.UUID) predicate.Tenant {
 	return predicate.Tenant(sql.FieldLTE(FieldID, id))
 }
 
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
+func UpdatedAt(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.Tenant {
 	return predicate.Tenant(sql.FieldEQ(FieldName, v))
@@ -71,19 +81,84 @@ func ContactEmail(v string) predicate.Tenant {
 	return predicate.Tenant(sql.FieldEQ(FieldContactEmail, v))
 }
 
-// ContactPhone applies equality check predicate on the "contact_phone" field. It's identical to ContactPhoneEQ.
-func ContactPhone(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldEQ(FieldContactPhone, v))
-}
-
-// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
-func CreatedAt(v time.Time) predicate.Tenant {
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v time.Time) predicate.Tenant {
 	return predicate.Tenant(sql.FieldEQ(FieldCreatedAt, v))
 }
 
-// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
-func UpdatedAt(v time.Time) predicate.Tenant {
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
+func UpdatedAtEQ(v time.Time) predicate.Tenant {
 	return predicate.Tenant(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
+func UpdatedAtNEQ(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldNEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIn applies the In predicate on the "updated_at" field.
+func UpdatedAtIn(vs ...time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
+func UpdatedAtNotIn(vs ...time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldNotIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtGT applies the GT predicate on the "updated_at" field.
+func UpdatedAtGT(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldGT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
+func UpdatedAtGTE(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldGTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLT applies the LT predicate on the "updated_at" field.
+func UpdatedAtLT(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldLT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
+func UpdatedAtLTE(v time.Time) predicate.Tenant {
+	return predicate.Tenant(sql.FieldLTE(FieldUpdatedAt, v))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.
@@ -271,16 +346,6 @@ func ContactEmailHasSuffix(v string) predicate.Tenant {
 	return predicate.Tenant(sql.FieldHasSuffix(FieldContactEmail, v))
 }
 
-// ContactEmailIsNil applies the IsNil predicate on the "contact_email" field.
-func ContactEmailIsNil() predicate.Tenant {
-	return predicate.Tenant(sql.FieldIsNull(FieldContactEmail))
-}
-
-// ContactEmailNotNil applies the NotNil predicate on the "contact_email" field.
-func ContactEmailNotNil() predicate.Tenant {
-	return predicate.Tenant(sql.FieldNotNull(FieldContactEmail))
-}
-
 // ContactEmailEqualFold applies the EqualFold predicate on the "contact_email" field.
 func ContactEmailEqualFold(v string) predicate.Tenant {
 	return predicate.Tenant(sql.FieldEqualFold(FieldContactEmail, v))
@@ -289,81 +354,6 @@ func ContactEmailEqualFold(v string) predicate.Tenant {
 // ContactEmailContainsFold applies the ContainsFold predicate on the "contact_email" field.
 func ContactEmailContainsFold(v string) predicate.Tenant {
 	return predicate.Tenant(sql.FieldContainsFold(FieldContactEmail, v))
-}
-
-// ContactPhoneEQ applies the EQ predicate on the "contact_phone" field.
-func ContactPhoneEQ(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldEQ(FieldContactPhone, v))
-}
-
-// ContactPhoneNEQ applies the NEQ predicate on the "contact_phone" field.
-func ContactPhoneNEQ(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNEQ(FieldContactPhone, v))
-}
-
-// ContactPhoneIn applies the In predicate on the "contact_phone" field.
-func ContactPhoneIn(vs ...string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldIn(FieldContactPhone, vs...))
-}
-
-// ContactPhoneNotIn applies the NotIn predicate on the "contact_phone" field.
-func ContactPhoneNotIn(vs ...string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNotIn(FieldContactPhone, vs...))
-}
-
-// ContactPhoneGT applies the GT predicate on the "contact_phone" field.
-func ContactPhoneGT(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGT(FieldContactPhone, v))
-}
-
-// ContactPhoneGTE applies the GTE predicate on the "contact_phone" field.
-func ContactPhoneGTE(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGTE(FieldContactPhone, v))
-}
-
-// ContactPhoneLT applies the LT predicate on the "contact_phone" field.
-func ContactPhoneLT(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLT(FieldContactPhone, v))
-}
-
-// ContactPhoneLTE applies the LTE predicate on the "contact_phone" field.
-func ContactPhoneLTE(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLTE(FieldContactPhone, v))
-}
-
-// ContactPhoneContains applies the Contains predicate on the "contact_phone" field.
-func ContactPhoneContains(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldContains(FieldContactPhone, v))
-}
-
-// ContactPhoneHasPrefix applies the HasPrefix predicate on the "contact_phone" field.
-func ContactPhoneHasPrefix(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldHasPrefix(FieldContactPhone, v))
-}
-
-// ContactPhoneHasSuffix applies the HasSuffix predicate on the "contact_phone" field.
-func ContactPhoneHasSuffix(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldHasSuffix(FieldContactPhone, v))
-}
-
-// ContactPhoneIsNil applies the IsNil predicate on the "contact_phone" field.
-func ContactPhoneIsNil() predicate.Tenant {
-	return predicate.Tenant(sql.FieldIsNull(FieldContactPhone))
-}
-
-// ContactPhoneNotNil applies the NotNil predicate on the "contact_phone" field.
-func ContactPhoneNotNil() predicate.Tenant {
-	return predicate.Tenant(sql.FieldNotNull(FieldContactPhone))
-}
-
-// ContactPhoneEqualFold applies the EqualFold predicate on the "contact_phone" field.
-func ContactPhoneEqualFold(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldEqualFold(FieldContactPhone, v))
-}
-
-// ContactPhoneContainsFold applies the ContainsFold predicate on the "contact_phone" field.
-func ContactPhoneContainsFold(v string) predicate.Tenant {
-	return predicate.Tenant(sql.FieldContainsFold(FieldContactPhone, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.
@@ -384,86 +374,6 @@ func StatusIn(vs ...Status) predicate.Tenant {
 // StatusNotIn applies the NotIn predicate on the "status" field.
 func StatusNotIn(vs ...Status) predicate.Tenant {
 	return predicate.Tenant(sql.FieldNotIn(FieldStatus, vs...))
-}
-
-// CreatedAtEQ applies the EQ predicate on the "created_at" field.
-func CreatedAtEQ(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldEQ(FieldCreatedAt, v))
-}
-
-// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
-func CreatedAtNEQ(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNEQ(FieldCreatedAt, v))
-}
-
-// CreatedAtIn applies the In predicate on the "created_at" field.
-func CreatedAtIn(vs ...time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldIn(FieldCreatedAt, vs...))
-}
-
-// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
-func CreatedAtNotIn(vs ...time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNotIn(FieldCreatedAt, vs...))
-}
-
-// CreatedAtGT applies the GT predicate on the "created_at" field.
-func CreatedAtGT(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGT(FieldCreatedAt, v))
-}
-
-// CreatedAtGTE applies the GTE predicate on the "created_at" field.
-func CreatedAtGTE(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGTE(FieldCreatedAt, v))
-}
-
-// CreatedAtLT applies the LT predicate on the "created_at" field.
-func CreatedAtLT(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLT(FieldCreatedAt, v))
-}
-
-// CreatedAtLTE applies the LTE predicate on the "created_at" field.
-func CreatedAtLTE(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLTE(FieldCreatedAt, v))
-}
-
-// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
-func UpdatedAtEQ(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldEQ(FieldUpdatedAt, v))
-}
-
-// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
-func UpdatedAtNEQ(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNEQ(FieldUpdatedAt, v))
-}
-
-// UpdatedAtIn applies the In predicate on the "updated_at" field.
-func UpdatedAtIn(vs ...time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldIn(FieldUpdatedAt, vs...))
-}
-
-// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
-func UpdatedAtNotIn(vs ...time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldNotIn(FieldUpdatedAt, vs...))
-}
-
-// UpdatedAtGT applies the GT predicate on the "updated_at" field.
-func UpdatedAtGT(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
-func UpdatedAtGTE(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldGTE(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLT applies the LT predicate on the "updated_at" field.
-func UpdatedAtLT(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
-func UpdatedAtLTE(v time.Time) predicate.Tenant {
-	return predicate.Tenant(sql.FieldLTE(FieldUpdatedAt, v))
 }
 
 // HasUsers applies the HasEdge predicate on the "users" edge.
@@ -512,6 +422,29 @@ func HasProjectsWith(preds ...predicate.Project) predicate.Tenant {
 	})
 }
 
+// HasProjectMembers applies the HasEdge predicate on the "project_members" edge.
+func HasProjectMembers() predicate.Tenant {
+	return predicate.Tenant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ProjectMembersTable, ProjectMembersColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasProjectMembersWith applies the HasEdge predicate on the "project_members" edge with a given conditions (other predicates).
+func HasProjectMembersWith(preds ...predicate.ProjectMember) predicate.Tenant {
+	return predicate.Tenant(func(s *sql.Selector) {
+		step := newProjectMembersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasTasks applies the HasEdge predicate on the "tasks" edge.
 func HasTasks() predicate.Tenant {
 	return predicate.Tenant(func(s *sql.Selector) {
@@ -535,21 +468,21 @@ func HasTasksWith(preds ...predicate.Task) predicate.Tenant {
 	})
 }
 
-// HasComments applies the HasEdge predicate on the "comments" edge.
-func HasComments() predicate.Tenant {
+// HasTaskComments applies the HasEdge predicate on the "task_comments" edge.
+func HasTaskComments() predicate.Tenant {
 	return predicate.Tenant(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, CommentsTable, CommentsColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, TaskCommentsTable, TaskCommentsColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasCommentsWith applies the HasEdge predicate on the "comments" edge with a given conditions (other predicates).
-func HasCommentsWith(preds ...predicate.Comment) predicate.Tenant {
+// HasTaskCommentsWith applies the HasEdge predicate on the "task_comments" edge with a given conditions (other predicates).
+func HasTaskCommentsWith(preds ...predicate.TaskComment) predicate.Tenant {
 	return predicate.Tenant(func(s *sql.Selector) {
-		step := newCommentsStep()
+		step := newTaskCommentsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)
@@ -558,21 +491,21 @@ func HasCommentsWith(preds ...predicate.Comment) predicate.Tenant {
 	})
 }
 
-// HasAttachments applies the HasEdge predicate on the "attachments" edge.
-func HasAttachments() predicate.Tenant {
+// HasTaskAttachments applies the HasEdge predicate on the "task_attachments" edge.
+func HasTaskAttachments() predicate.Tenant {
 	return predicate.Tenant(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, AttachmentsTable, AttachmentsColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, TaskAttachmentsTable, TaskAttachmentsColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasAttachmentsWith applies the HasEdge predicate on the "attachments" edge with a given conditions (other predicates).
-func HasAttachmentsWith(preds ...predicate.Attachment) predicate.Tenant {
+// HasTaskAttachmentsWith applies the HasEdge predicate on the "task_attachments" edge with a given conditions (other predicates).
+func HasTaskAttachmentsWith(preds ...predicate.TaskAttachment) predicate.Tenant {
 	return predicate.Tenant(func(s *sql.Selector) {
-		step := newAttachmentsStep()
+		step := newTaskAttachmentsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

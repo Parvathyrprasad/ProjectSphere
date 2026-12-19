@@ -44,6 +44,12 @@ func (_u *AuditLogUpdate) SetNillableTenantID(v *uuid.UUID) *AuditLogUpdate {
 	return _u
 }
 
+// ClearTenantID clears the value of the "tenant_id" field.
+func (_u *AuditLogUpdate) ClearTenantID() *AuditLogUpdate {
+	_u.mutation.ClearTenantID()
+	return _u
+}
+
 // SetActorID sets the "actor_id" field.
 func (_u *AuditLogUpdate) SetActorID(v uuid.UUID) *AuditLogUpdate {
 	_u.mutation.SetActorID(v)
@@ -55,12 +61,6 @@ func (_u *AuditLogUpdate) SetNillableActorID(v *uuid.UUID) *AuditLogUpdate {
 	if v != nil {
 		_u.SetActorID(*v)
 	}
-	return _u
-}
-
-// ClearActorID clears the value of the "actor_id" field.
-func (_u *AuditLogUpdate) ClearActorID() *AuditLogUpdate {
-	_u.mutation.ClearActorID()
 	return _u
 }
 
@@ -93,22 +93,16 @@ func (_u *AuditLogUpdate) SetNillableEntityType(v *string) *AuditLogUpdate {
 }
 
 // SetEntityID sets the "entity_id" field.
-func (_u *AuditLogUpdate) SetEntityID(v uuid.UUID) *AuditLogUpdate {
+func (_u *AuditLogUpdate) SetEntityID(v string) *AuditLogUpdate {
 	_u.mutation.SetEntityID(v)
 	return _u
 }
 
 // SetNillableEntityID sets the "entity_id" field if the given value is not nil.
-func (_u *AuditLogUpdate) SetNillableEntityID(v *uuid.UUID) *AuditLogUpdate {
+func (_u *AuditLogUpdate) SetNillableEntityID(v *string) *AuditLogUpdate {
 	if v != nil {
 		_u.SetEntityID(*v)
 	}
-	return _u
-}
-
-// ClearEntityID clears the value of the "entity_id" field.
-func (_u *AuditLogUpdate) ClearEntityID() *AuditLogUpdate {
-	_u.mutation.ClearEntityID()
 	return _u
 }
 
@@ -190,8 +184,13 @@ func (_u *AuditLogUpdate) check() error {
 			return &ValidationError{Name: "entity_type", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_type": %w`, err)}
 		}
 	}
-	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "AuditLog.tenant"`)
+	if v, ok := _u.mutation.EntityID(); ok {
+		if err := auditlog.EntityIDValidator(v); err != nil {
+			return &ValidationError{Name: "entity_id", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_id": %w`, err)}
+		}
+	}
+	if _u.mutation.ActorCleared() && len(_u.mutation.ActorIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditLog.actor"`)
 	}
 	return nil
 }
@@ -215,10 +214,7 @@ func (_u *AuditLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.SetField(auditlog.FieldEntityType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.EntityID(); ok {
-		_spec.SetField(auditlog.FieldEntityID, field.TypeUUID, value)
-	}
-	if _u.mutation.EntityIDCleared() {
-		_spec.ClearField(auditlog.FieldEntityID, field.TypeUUID)
+		_spec.SetField(auditlog.FieldEntityID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Metadata(); ok {
 		_spec.SetField(auditlog.FieldMetadata, field.TypeJSON, value)
@@ -318,6 +314,12 @@ func (_u *AuditLogUpdateOne) SetNillableTenantID(v *uuid.UUID) *AuditLogUpdateOn
 	return _u
 }
 
+// ClearTenantID clears the value of the "tenant_id" field.
+func (_u *AuditLogUpdateOne) ClearTenantID() *AuditLogUpdateOne {
+	_u.mutation.ClearTenantID()
+	return _u
+}
+
 // SetActorID sets the "actor_id" field.
 func (_u *AuditLogUpdateOne) SetActorID(v uuid.UUID) *AuditLogUpdateOne {
 	_u.mutation.SetActorID(v)
@@ -329,12 +331,6 @@ func (_u *AuditLogUpdateOne) SetNillableActorID(v *uuid.UUID) *AuditLogUpdateOne
 	if v != nil {
 		_u.SetActorID(*v)
 	}
-	return _u
-}
-
-// ClearActorID clears the value of the "actor_id" field.
-func (_u *AuditLogUpdateOne) ClearActorID() *AuditLogUpdateOne {
-	_u.mutation.ClearActorID()
 	return _u
 }
 
@@ -367,22 +363,16 @@ func (_u *AuditLogUpdateOne) SetNillableEntityType(v *string) *AuditLogUpdateOne
 }
 
 // SetEntityID sets the "entity_id" field.
-func (_u *AuditLogUpdateOne) SetEntityID(v uuid.UUID) *AuditLogUpdateOne {
+func (_u *AuditLogUpdateOne) SetEntityID(v string) *AuditLogUpdateOne {
 	_u.mutation.SetEntityID(v)
 	return _u
 }
 
 // SetNillableEntityID sets the "entity_id" field if the given value is not nil.
-func (_u *AuditLogUpdateOne) SetNillableEntityID(v *uuid.UUID) *AuditLogUpdateOne {
+func (_u *AuditLogUpdateOne) SetNillableEntityID(v *string) *AuditLogUpdateOne {
 	if v != nil {
 		_u.SetEntityID(*v)
 	}
-	return _u
-}
-
-// ClearEntityID clears the value of the "entity_id" field.
-func (_u *AuditLogUpdateOne) ClearEntityID() *AuditLogUpdateOne {
-	_u.mutation.ClearEntityID()
 	return _u
 }
 
@@ -477,8 +467,13 @@ func (_u *AuditLogUpdateOne) check() error {
 			return &ValidationError{Name: "entity_type", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_type": %w`, err)}
 		}
 	}
-	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "AuditLog.tenant"`)
+	if v, ok := _u.mutation.EntityID(); ok {
+		if err := auditlog.EntityIDValidator(v); err != nil {
+			return &ValidationError{Name: "entity_id", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_id": %w`, err)}
+		}
+	}
+	if _u.mutation.ActorCleared() && len(_u.mutation.ActorIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditLog.actor"`)
 	}
 	return nil
 }
@@ -519,10 +514,7 @@ func (_u *AuditLogUpdateOne) sqlSave(ctx context.Context) (_node *AuditLog, err 
 		_spec.SetField(auditlog.FieldEntityType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.EntityID(); ok {
-		_spec.SetField(auditlog.FieldEntityID, field.TypeUUID, value)
-	}
-	if _u.mutation.EntityIDCleared() {
-		_spec.ClearField(auditlog.FieldEntityID, field.TypeUUID)
+		_spec.SetField(auditlog.FieldEntityID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Metadata(); ok {
 		_spec.SetField(auditlog.FieldMetadata, field.TypeJSON, value)

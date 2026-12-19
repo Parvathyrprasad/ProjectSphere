@@ -15,6 +15,7 @@ import (
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/projectmember"
+	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
 
@@ -25,6 +26,7 @@ type ProjectMemberQuery struct {
 	order       []projectmember.OrderOption
 	inters      []Interceptor
 	predicates  []predicate.ProjectMember
+	withTenant  *TenantQuery
 	withProject *ProjectQuery
 	withUser    *UserQuery
 	// intermediate query (i.e. traversal path).
@@ -61,6 +63,28 @@ func (_q *ProjectMemberQuery) Unique(unique bool) *ProjectMemberQuery {
 func (_q *ProjectMemberQuery) Order(o ...projectmember.OrderOption) *ProjectMemberQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryTenant chains the current query on the "tenant" edge.
+func (_q *ProjectMemberQuery) QueryTenant() *TenantQuery {
+	query := (&TenantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(projectmember.Table, projectmember.FieldID, selector),
+			sqlgraph.To(tenant.Table, tenant.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, projectmember.TenantTable, projectmember.TenantColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // QueryProject chains the current query on the "project" edge.
@@ -299,12 +323,24 @@ func (_q *ProjectMemberQuery) Clone() *ProjectMemberQuery {
 		order:       append([]projectmember.OrderOption{}, _q.order...),
 		inters:      append([]Interceptor{}, _q.inters...),
 		predicates:  append([]predicate.ProjectMember{}, _q.predicates...),
+		withTenant:  _q.withTenant.Clone(),
 		withProject: _q.withProject.Clone(),
 		withUser:    _q.withUser.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
+}
+
+// WithTenant tells the query-builder to eager-load the nodes that are connected to
+// the "tenant" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProjectMemberQuery) WithTenant(opts ...func(*TenantQuery)) *ProjectMemberQuery {
+	query := (&TenantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTenant = query
+	return _q
 }
 
 // WithProject tells the query-builder to eager-load the nodes that are connected to
@@ -335,12 +371,12 @@ func (_q *ProjectMemberQuery) WithUser(opts ...func(*UserQuery)) *ProjectMemberQ
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.ProjectMember.Query().
-//		GroupBy(projectmember.FieldTenantID).
+//		GroupBy(projectmember.FieldCreatedAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *ProjectMemberQuery) GroupBy(field string, fields ...string) *ProjectMemberGroupBy {
@@ -358,11 +394,11 @@ func (_q *ProjectMemberQuery) GroupBy(field string, fields ...string) *ProjectMe
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //	}
 //
 //	client.ProjectMember.Query().
-//		Select(projectmember.FieldTenantID).
+//		Select(projectmember.FieldCreatedAt).
 //		Scan(ctx, &v)
 func (_q *ProjectMemberQuery) Select(fields ...string) *ProjectMemberSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -407,7 +443,8 @@ func (_q *ProjectMemberQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	var (
 		nodes       = []*ProjectMember{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
+			_q.withTenant != nil,
 			_q.withProject != nil,
 			_q.withUser != nil,
 		}
@@ -430,6 +467,12 @@ func (_q *ProjectMemberQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withTenant; query != nil {
+		if err := _q.loadTenant(ctx, query, nodes, nil,
+			func(n *ProjectMember, e *Tenant) { n.Edges.Tenant = e }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withProject; query != nil {
 		if err := _q.loadProject(ctx, query, nodes, nil,
 			func(n *ProjectMember, e *Project) { n.Edges.Project = e }); err != nil {
@@ -445,6 +488,35 @@ func (_q *ProjectMemberQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	return nodes, nil
 }
 
+func (_q *ProjectMemberQuery) loadTenant(ctx context.Context, query *TenantQuery, nodes []*ProjectMember, init func(*ProjectMember), assign func(*ProjectMember, *Tenant)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*ProjectMember)
+	for i := range nodes {
+		fk := nodes[i].TenantID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(tenant.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "tenant_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 func (_q *ProjectMemberQuery) loadProject(ctx context.Context, query *ProjectQuery, nodes []*ProjectMember, init func(*ProjectMember), assign func(*ProjectMember, *Project)) error {
 	ids := make([]uuid.UUID, 0, len(nodes))
 	nodeids := make(map[uuid.UUID][]*ProjectMember)
@@ -528,6 +600,9 @@ func (_q *ProjectMemberQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != projectmember.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withTenant != nil {
+			_spec.Node.AddColumnOnce(projectmember.FieldTenantID)
 		}
 		if _q.withProject != nil {
 			_spec.Node.AddColumnOnce(projectmember.FieldProjectID)

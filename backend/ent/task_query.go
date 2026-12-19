@@ -13,12 +13,13 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // TaskQuery is the builder for querying Task entities.
@@ -30,8 +31,10 @@ type TaskQuery struct {
 	predicates      []predicate.Task
 	withTenant      *TenantQuery
 	withProject     *ProjectQuery
-	withComments    *CommentQuery
-	withAttachments *AttachmentQuery
+	withAssignee    *UserQuery
+	withCreator     *UserQuery
+	withComments    *TaskCommentQuery
+	withAttachments *TaskAttachmentQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -112,9 +115,9 @@ func (_q *TaskQuery) QueryProject() *ProjectQuery {
 	return query
 }
 
-// QueryComments chains the current query on the "comments" edge.
-func (_q *TaskQuery) QueryComments() *CommentQuery {
-	query := (&CommentClient{config: _q.config}).Query()
+// QueryAssignee chains the current query on the "assignee" edge.
+func (_q *TaskQuery) QueryAssignee() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -125,7 +128,51 @@ func (_q *TaskQuery) QueryComments() *CommentQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(task.Table, task.FieldID, selector),
-			sqlgraph.To(comment.Table, comment.FieldID),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, task.AssigneeTable, task.AssigneeColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCreator chains the current query on the "creator" edge.
+func (_q *TaskQuery) QueryCreator() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, task.CreatorTable, task.CreatorColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryComments chains the current query on the "comments" edge.
+func (_q *TaskQuery) QueryComments() *TaskCommentQuery {
+	query := (&TaskCommentClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(task.Table, task.FieldID, selector),
+			sqlgraph.To(taskcomment.Table, taskcomment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, task.CommentsTable, task.CommentsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
@@ -135,8 +182,8 @@ func (_q *TaskQuery) QueryComments() *CommentQuery {
 }
 
 // QueryAttachments chains the current query on the "attachments" edge.
-func (_q *TaskQuery) QueryAttachments() *AttachmentQuery {
-	query := (&AttachmentClient{config: _q.config}).Query()
+func (_q *TaskQuery) QueryAttachments() *TaskAttachmentQuery {
+	query := (&TaskAttachmentClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -147,7 +194,7 @@ func (_q *TaskQuery) QueryAttachments() *AttachmentQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(task.Table, task.FieldID, selector),
-			sqlgraph.To(attachment.Table, attachment.FieldID),
+			sqlgraph.To(taskattachment.Table, taskattachment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, task.AttachmentsTable, task.AttachmentsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
@@ -350,6 +397,8 @@ func (_q *TaskQuery) Clone() *TaskQuery {
 		predicates:      append([]predicate.Task{}, _q.predicates...),
 		withTenant:      _q.withTenant.Clone(),
 		withProject:     _q.withProject.Clone(),
+		withAssignee:    _q.withAssignee.Clone(),
+		withCreator:     _q.withCreator.Clone(),
 		withComments:    _q.withComments.Clone(),
 		withAttachments: _q.withAttachments.Clone(),
 		// clone intermediate query.
@@ -380,10 +429,32 @@ func (_q *TaskQuery) WithProject(opts ...func(*ProjectQuery)) *TaskQuery {
 	return _q
 }
 
+// WithAssignee tells the query-builder to eager-load the nodes that are connected to
+// the "assignee" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TaskQuery) WithAssignee(opts ...func(*UserQuery)) *TaskQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAssignee = query
+	return _q
+}
+
+// WithCreator tells the query-builder to eager-load the nodes that are connected to
+// the "creator" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TaskQuery) WithCreator(opts ...func(*UserQuery)) *TaskQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCreator = query
+	return _q
+}
+
 // WithComments tells the query-builder to eager-load the nodes that are connected to
 // the "comments" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TaskQuery) WithComments(opts ...func(*CommentQuery)) *TaskQuery {
-	query := (&CommentClient{config: _q.config}).Query()
+func (_q *TaskQuery) WithComments(opts ...func(*TaskCommentQuery)) *TaskQuery {
+	query := (&TaskCommentClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
@@ -393,8 +464,8 @@ func (_q *TaskQuery) WithComments(opts ...func(*CommentQuery)) *TaskQuery {
 
 // WithAttachments tells the query-builder to eager-load the nodes that are connected to
 // the "attachments" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TaskQuery) WithAttachments(opts ...func(*AttachmentQuery)) *TaskQuery {
-	query := (&AttachmentClient{config: _q.config}).Query()
+func (_q *TaskQuery) WithAttachments(opts ...func(*TaskAttachmentQuery)) *TaskQuery {
+	query := (&TaskAttachmentClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
@@ -408,12 +479,12 @@ func (_q *TaskQuery) WithAttachments(opts ...func(*AttachmentQuery)) *TaskQuery 
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Task.Query().
-//		GroupBy(task.FieldTenantID).
+//		GroupBy(task.FieldCreatedAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TaskQuery) GroupBy(field string, fields ...string) *TaskGroupBy {
@@ -431,11 +502,11 @@ func (_q *TaskQuery) GroupBy(field string, fields ...string) *TaskGroupBy {
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //	}
 //
 //	client.Task.Query().
-//		Select(task.FieldTenantID).
+//		Select(task.FieldCreatedAt).
 //		Scan(ctx, &v)
 func (_q *TaskQuery) Select(fields ...string) *TaskSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -480,9 +551,11 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 	var (
 		nodes       = []*Task{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [6]bool{
 			_q.withTenant != nil,
 			_q.withProject != nil,
+			_q.withAssignee != nil,
+			_q.withCreator != nil,
 			_q.withComments != nil,
 			_q.withAttachments != nil,
 		}
@@ -517,17 +590,29 @@ func (_q *TaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Task, e
 			return nil, err
 		}
 	}
+	if query := _q.withAssignee; query != nil {
+		if err := _q.loadAssignee(ctx, query, nodes, nil,
+			func(n *Task, e *User) { n.Edges.Assignee = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCreator; query != nil {
+		if err := _q.loadCreator(ctx, query, nodes, nil,
+			func(n *Task, e *User) { n.Edges.Creator = e }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withComments; query != nil {
 		if err := _q.loadComments(ctx, query, nodes,
-			func(n *Task) { n.Edges.Comments = []*Comment{} },
-			func(n *Task, e *Comment) { n.Edges.Comments = append(n.Edges.Comments, e) }); err != nil {
+			func(n *Task) { n.Edges.Comments = []*TaskComment{} },
+			func(n *Task, e *TaskComment) { n.Edges.Comments = append(n.Edges.Comments, e) }); err != nil {
 			return nil, err
 		}
 	}
 	if query := _q.withAttachments; query != nil {
 		if err := _q.loadAttachments(ctx, query, nodes,
-			func(n *Task) { n.Edges.Attachments = []*Attachment{} },
-			func(n *Task, e *Attachment) { n.Edges.Attachments = append(n.Edges.Attachments, e) }); err != nil {
+			func(n *Task) { n.Edges.Attachments = []*TaskAttachment{} },
+			func(n *Task, e *TaskAttachment) { n.Edges.Attachments = append(n.Edges.Attachments, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -592,7 +677,68 @@ func (_q *TaskQuery) loadProject(ctx context.Context, query *ProjectQuery, nodes
 	}
 	return nil
 }
-func (_q *TaskQuery) loadComments(ctx context.Context, query *CommentQuery, nodes []*Task, init func(*Task), assign func(*Task, *Comment)) error {
+func (_q *TaskQuery) loadAssignee(ctx context.Context, query *UserQuery, nodes []*Task, init func(*Task), assign func(*Task, *User)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Task)
+	for i := range nodes {
+		if nodes[i].AssigneeID == nil {
+			continue
+		}
+		fk := *nodes[i].AssigneeID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "assignee_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *TaskQuery) loadCreator(ctx context.Context, query *UserQuery, nodes []*Task, init func(*Task), assign func(*Task, *User)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Task)
+	for i := range nodes {
+		fk := nodes[i].CreatedByID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "created_by_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *TaskQuery) loadComments(ctx context.Context, query *TaskCommentQuery, nodes []*Task, init func(*Task), assign func(*Task, *TaskComment)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[uuid.UUID]*Task)
 	for i := range nodes {
@@ -603,9 +749,9 @@ func (_q *TaskQuery) loadComments(ctx context.Context, query *CommentQuery, node
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(comment.FieldTaskID)
+		query.ctx.AppendFieldOnce(taskcomment.FieldTaskID)
 	}
-	query.Where(predicate.Comment(func(s *sql.Selector) {
+	query.Where(predicate.TaskComment(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(task.CommentsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
@@ -622,7 +768,7 @@ func (_q *TaskQuery) loadComments(ctx context.Context, query *CommentQuery, node
 	}
 	return nil
 }
-func (_q *TaskQuery) loadAttachments(ctx context.Context, query *AttachmentQuery, nodes []*Task, init func(*Task), assign func(*Task, *Attachment)) error {
+func (_q *TaskQuery) loadAttachments(ctx context.Context, query *TaskAttachmentQuery, nodes []*Task, init func(*Task), assign func(*Task, *TaskAttachment)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[uuid.UUID]*Task)
 	for i := range nodes {
@@ -633,9 +779,9 @@ func (_q *TaskQuery) loadAttachments(ctx context.Context, query *AttachmentQuery
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(attachment.FieldTaskID)
+		query.ctx.AppendFieldOnce(taskattachment.FieldTaskID)
 	}
-	query.Where(predicate.Attachment(func(s *sql.Selector) {
+	query.Where(predicate.TaskAttachment(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(task.AttachmentsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
@@ -683,6 +829,12 @@ func (_q *TaskQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withProject != nil {
 			_spec.Node.AddColumnOnce(task.FieldProjectID)
+		}
+		if _q.withAssignee != nil {
+			_spec.Node.AddColumnOnce(task.FieldAssigneeID)
+		}
+		if _q.withCreator != nil {
+			_spec.Node.AddColumnOnce(task.FieldCreatedByID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

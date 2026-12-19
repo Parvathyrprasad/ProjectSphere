@@ -17,6 +17,7 @@ import (
 	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/task"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // ProjectUpdate is the builder for updating Project entities.
@@ -32,6 +33,12 @@ func (_u *ProjectUpdate) Where(ps ...predicate.Project) *ProjectUpdate {
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ProjectUpdate) SetUpdatedAt(v time.Time) *ProjectUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (_u *ProjectUpdate) SetTenantID(v uuid.UUID) *ProjectUpdate {
 	_u.mutation.SetTenantID(v)
@@ -42,6 +49,20 @@ func (_u *ProjectUpdate) SetTenantID(v uuid.UUID) *ProjectUpdate {
 func (_u *ProjectUpdate) SetNillableTenantID(v *uuid.UUID) *ProjectUpdate {
 	if v != nil {
 		_u.SetTenantID(*v)
+	}
+	return _u
+}
+
+// SetManagerID sets the "manager_id" field.
+func (_u *ProjectUpdate) SetManagerID(v uuid.UUID) *ProjectUpdate {
+	_u.mutation.SetManagerID(v)
+	return _u
+}
+
+// SetNillableManagerID sets the "manager_id" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableManagerID(v *uuid.UUID) *ProjectUpdate {
+	if v != nil {
+		_u.SetManagerID(*v)
 	}
 	return _u
 }
@@ -128,75 +149,34 @@ func (_u *ProjectUpdate) ClearStartDate() *ProjectUpdate {
 	return _u
 }
 
-// SetDueDate sets the "due_date" field.
-func (_u *ProjectUpdate) SetDueDate(v time.Time) *ProjectUpdate {
-	_u.mutation.SetDueDate(v)
+// SetEndDate sets the "end_date" field.
+func (_u *ProjectUpdate) SetEndDate(v time.Time) *ProjectUpdate {
+	_u.mutation.SetEndDate(v)
 	return _u
 }
 
-// SetNillableDueDate sets the "due_date" field if the given value is not nil.
-func (_u *ProjectUpdate) SetNillableDueDate(v *time.Time) *ProjectUpdate {
+// SetNillableEndDate sets the "end_date" field if the given value is not nil.
+func (_u *ProjectUpdate) SetNillableEndDate(v *time.Time) *ProjectUpdate {
 	if v != nil {
-		_u.SetDueDate(*v)
+		_u.SetEndDate(*v)
 	}
 	return _u
 }
 
-// ClearDueDate clears the value of the "due_date" field.
-func (_u *ProjectUpdate) ClearDueDate() *ProjectUpdate {
-	_u.mutation.ClearDueDate()
-	return _u
-}
-
-// SetManagerID sets the "manager_id" field.
-func (_u *ProjectUpdate) SetManagerID(v uuid.UUID) *ProjectUpdate {
-	_u.mutation.SetManagerID(v)
-	return _u
-}
-
-// SetNillableManagerID sets the "manager_id" field if the given value is not nil.
-func (_u *ProjectUpdate) SetNillableManagerID(v *uuid.UUID) *ProjectUpdate {
-	if v != nil {
-		_u.SetManagerID(*v)
-	}
-	return _u
-}
-
-// ClearManagerID clears the value of the "manager_id" field.
-func (_u *ProjectUpdate) ClearManagerID() *ProjectUpdate {
-	_u.mutation.ClearManagerID()
-	return _u
-}
-
-// SetCreatedBy sets the "created_by" field.
-func (_u *ProjectUpdate) SetCreatedBy(v uuid.UUID) *ProjectUpdate {
-	_u.mutation.SetCreatedBy(v)
-	return _u
-}
-
-// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
-func (_u *ProjectUpdate) SetNillableCreatedBy(v *uuid.UUID) *ProjectUpdate {
-	if v != nil {
-		_u.SetCreatedBy(*v)
-	}
-	return _u
-}
-
-// ClearCreatedBy clears the value of the "created_by" field.
-func (_u *ProjectUpdate) ClearCreatedBy() *ProjectUpdate {
-	_u.mutation.ClearCreatedBy()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ProjectUpdate) SetUpdatedAt(v time.Time) *ProjectUpdate {
-	_u.mutation.SetUpdatedAt(v)
+// ClearEndDate clears the value of the "end_date" field.
+func (_u *ProjectUpdate) ClearEndDate() *ProjectUpdate {
+	_u.mutation.ClearEndDate()
 	return _u
 }
 
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdate) SetTenant(v *Tenant) *ProjectUpdate {
 	return _u.SetTenantID(v.ID)
+}
+
+// SetManager sets the "manager" edge to the User entity.
+func (_u *ProjectUpdate) SetManager(v *User) *ProjectUpdate {
+	return _u.SetManagerID(v.ID)
 }
 
 // AddMemberIDs adds the "members" edge to the ProjectMember entity by IDs.
@@ -237,6 +217,12 @@ func (_u *ProjectUpdate) Mutation() *ProjectMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdate) ClearTenant() *ProjectUpdate {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearManager clears the "manager" edge to the User entity.
+func (_u *ProjectUpdate) ClearManager() *ProjectUpdate {
+	_u.mutation.ClearManager()
 	return _u
 }
 
@@ -338,6 +324,9 @@ func (_u *ProjectUpdate) check() error {
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Project.tenant"`)
 	}
+	if _u.mutation.ManagerCleared() && len(_u.mutation.ManagerIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Project.manager"`)
+	}
 	return nil
 }
 
@@ -352,6 +341,9 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(project.FieldName, field.TypeString, value)
@@ -374,26 +366,11 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.StartDateCleared() {
 		_spec.ClearField(project.FieldStartDate, field.TypeTime)
 	}
-	if value, ok := _u.mutation.DueDate(); ok {
-		_spec.SetField(project.FieldDueDate, field.TypeTime, value)
+	if value, ok := _u.mutation.EndDate(); ok {
+		_spec.SetField(project.FieldEndDate, field.TypeTime, value)
 	}
-	if _u.mutation.DueDateCleared() {
-		_spec.ClearField(project.FieldDueDate, field.TypeTime)
-	}
-	if value, ok := _u.mutation.ManagerID(); ok {
-		_spec.SetField(project.FieldManagerID, field.TypeUUID, value)
-	}
-	if _u.mutation.ManagerIDCleared() {
-		_spec.ClearField(project.FieldManagerID, field.TypeUUID)
-	}
-	if value, ok := _u.mutation.CreatedBy(); ok {
-		_spec.SetField(project.FieldCreatedBy, field.TypeUUID, value)
-	}
-	if _u.mutation.CreatedByCleared() {
-		_spec.ClearField(project.FieldCreatedBy, field.TypeUUID)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
+	if _u.mutation.EndDateCleared() {
+		_spec.ClearField(project.FieldEndDate, field.TypeTime)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -417,6 +394,35 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ManagerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.ManagerTable,
+			Columns: []string{project.ManagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ManagerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.ManagerTable,
+			Columns: []string{project.ManagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -534,6 +540,12 @@ type ProjectUpdateOne struct {
 	mutation *ProjectMutation
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ProjectUpdateOne) SetUpdatedAt(v time.Time) *ProjectUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (_u *ProjectUpdateOne) SetTenantID(v uuid.UUID) *ProjectUpdateOne {
 	_u.mutation.SetTenantID(v)
@@ -544,6 +556,20 @@ func (_u *ProjectUpdateOne) SetTenantID(v uuid.UUID) *ProjectUpdateOne {
 func (_u *ProjectUpdateOne) SetNillableTenantID(v *uuid.UUID) *ProjectUpdateOne {
 	if v != nil {
 		_u.SetTenantID(*v)
+	}
+	return _u
+}
+
+// SetManagerID sets the "manager_id" field.
+func (_u *ProjectUpdateOne) SetManagerID(v uuid.UUID) *ProjectUpdateOne {
+	_u.mutation.SetManagerID(v)
+	return _u
+}
+
+// SetNillableManagerID sets the "manager_id" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableManagerID(v *uuid.UUID) *ProjectUpdateOne {
+	if v != nil {
+		_u.SetManagerID(*v)
 	}
 	return _u
 }
@@ -630,75 +656,34 @@ func (_u *ProjectUpdateOne) ClearStartDate() *ProjectUpdateOne {
 	return _u
 }
 
-// SetDueDate sets the "due_date" field.
-func (_u *ProjectUpdateOne) SetDueDate(v time.Time) *ProjectUpdateOne {
-	_u.mutation.SetDueDate(v)
+// SetEndDate sets the "end_date" field.
+func (_u *ProjectUpdateOne) SetEndDate(v time.Time) *ProjectUpdateOne {
+	_u.mutation.SetEndDate(v)
 	return _u
 }
 
-// SetNillableDueDate sets the "due_date" field if the given value is not nil.
-func (_u *ProjectUpdateOne) SetNillableDueDate(v *time.Time) *ProjectUpdateOne {
+// SetNillableEndDate sets the "end_date" field if the given value is not nil.
+func (_u *ProjectUpdateOne) SetNillableEndDate(v *time.Time) *ProjectUpdateOne {
 	if v != nil {
-		_u.SetDueDate(*v)
+		_u.SetEndDate(*v)
 	}
 	return _u
 }
 
-// ClearDueDate clears the value of the "due_date" field.
-func (_u *ProjectUpdateOne) ClearDueDate() *ProjectUpdateOne {
-	_u.mutation.ClearDueDate()
-	return _u
-}
-
-// SetManagerID sets the "manager_id" field.
-func (_u *ProjectUpdateOne) SetManagerID(v uuid.UUID) *ProjectUpdateOne {
-	_u.mutation.SetManagerID(v)
-	return _u
-}
-
-// SetNillableManagerID sets the "manager_id" field if the given value is not nil.
-func (_u *ProjectUpdateOne) SetNillableManagerID(v *uuid.UUID) *ProjectUpdateOne {
-	if v != nil {
-		_u.SetManagerID(*v)
-	}
-	return _u
-}
-
-// ClearManagerID clears the value of the "manager_id" field.
-func (_u *ProjectUpdateOne) ClearManagerID() *ProjectUpdateOne {
-	_u.mutation.ClearManagerID()
-	return _u
-}
-
-// SetCreatedBy sets the "created_by" field.
-func (_u *ProjectUpdateOne) SetCreatedBy(v uuid.UUID) *ProjectUpdateOne {
-	_u.mutation.SetCreatedBy(v)
-	return _u
-}
-
-// SetNillableCreatedBy sets the "created_by" field if the given value is not nil.
-func (_u *ProjectUpdateOne) SetNillableCreatedBy(v *uuid.UUID) *ProjectUpdateOne {
-	if v != nil {
-		_u.SetCreatedBy(*v)
-	}
-	return _u
-}
-
-// ClearCreatedBy clears the value of the "created_by" field.
-func (_u *ProjectUpdateOne) ClearCreatedBy() *ProjectUpdateOne {
-	_u.mutation.ClearCreatedBy()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ProjectUpdateOne) SetUpdatedAt(v time.Time) *ProjectUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
+// ClearEndDate clears the value of the "end_date" field.
+func (_u *ProjectUpdateOne) ClearEndDate() *ProjectUpdateOne {
+	_u.mutation.ClearEndDate()
 	return _u
 }
 
 // SetTenant sets the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdateOne) SetTenant(v *Tenant) *ProjectUpdateOne {
 	return _u.SetTenantID(v.ID)
+}
+
+// SetManager sets the "manager" edge to the User entity.
+func (_u *ProjectUpdateOne) SetManager(v *User) *ProjectUpdateOne {
+	return _u.SetManagerID(v.ID)
 }
 
 // AddMemberIDs adds the "members" edge to the ProjectMember entity by IDs.
@@ -739,6 +724,12 @@ func (_u *ProjectUpdateOne) Mutation() *ProjectMutation {
 // ClearTenant clears the "tenant" edge to the Tenant entity.
 func (_u *ProjectUpdateOne) ClearTenant() *ProjectUpdateOne {
 	_u.mutation.ClearTenant()
+	return _u
+}
+
+// ClearManager clears the "manager" edge to the User entity.
+func (_u *ProjectUpdateOne) ClearManager() *ProjectUpdateOne {
+	_u.mutation.ClearManager()
 	return _u
 }
 
@@ -853,6 +844,9 @@ func (_u *ProjectUpdateOne) check() error {
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Project.tenant"`)
 	}
+	if _u.mutation.ManagerCleared() && len(_u.mutation.ManagerIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Project.manager"`)
+	}
 	return nil
 }
 
@@ -885,6 +879,9 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(project.FieldName, field.TypeString, value)
 	}
@@ -906,26 +903,11 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	if _u.mutation.StartDateCleared() {
 		_spec.ClearField(project.FieldStartDate, field.TypeTime)
 	}
-	if value, ok := _u.mutation.DueDate(); ok {
-		_spec.SetField(project.FieldDueDate, field.TypeTime, value)
+	if value, ok := _u.mutation.EndDate(); ok {
+		_spec.SetField(project.FieldEndDate, field.TypeTime, value)
 	}
-	if _u.mutation.DueDateCleared() {
-		_spec.ClearField(project.FieldDueDate, field.TypeTime)
-	}
-	if value, ok := _u.mutation.ManagerID(); ok {
-		_spec.SetField(project.FieldManagerID, field.TypeUUID, value)
-	}
-	if _u.mutation.ManagerIDCleared() {
-		_spec.ClearField(project.FieldManagerID, field.TypeUUID)
-	}
-	if value, ok := _u.mutation.CreatedBy(); ok {
-		_spec.SetField(project.FieldCreatedBy, field.TypeUUID, value)
-	}
-	if _u.mutation.CreatedByCleared() {
-		_spec.ClearField(project.FieldCreatedBy, field.TypeUUID)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(project.FieldUpdatedAt, field.TypeTime, value)
+	if _u.mutation.EndDateCleared() {
+		_spec.ClearField(project.FieldEndDate, field.TypeTime)
 	}
 	if _u.mutation.TenantCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -949,6 +931,35 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ManagerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.ManagerTable,
+			Columns: []string{project.ManagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ManagerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   project.ManagerTable,
+			Columns: []string{project.ManagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

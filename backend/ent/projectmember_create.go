@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/projectsphere/backend/ent/project"
 	"github.com/projectsphere/backend/ent/projectmember"
+	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
 
@@ -21,6 +22,20 @@ type ProjectMemberCreate struct {
 	config
 	mutation *ProjectMemberMutation
 	hooks    []Hook
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *ProjectMemberCreate) SetCreatedAt(v time.Time) *ProjectMemberCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *ProjectMemberCreate) SetNillableCreatedAt(v *time.Time) *ProjectMemberCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
 }
 
 // SetTenantID sets the "tenant_id" field.
@@ -55,16 +70,16 @@ func (_c *ProjectMemberCreate) SetNillableRoleInProject(v *string) *ProjectMembe
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *ProjectMemberCreate) SetCreatedAt(v time.Time) *ProjectMemberCreate {
-	_c.mutation.SetCreatedAt(v)
+// SetJoinedAt sets the "joined_at" field.
+func (_c *ProjectMemberCreate) SetJoinedAt(v time.Time) *ProjectMemberCreate {
+	_c.mutation.SetJoinedAt(v)
 	return _c
 }
 
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *ProjectMemberCreate) SetNillableCreatedAt(v *time.Time) *ProjectMemberCreate {
+// SetNillableJoinedAt sets the "joined_at" field if the given value is not nil.
+func (_c *ProjectMemberCreate) SetNillableJoinedAt(v *time.Time) *ProjectMemberCreate {
 	if v != nil {
-		_c.SetCreatedAt(*v)
+		_c.SetJoinedAt(*v)
 	}
 	return _c
 }
@@ -81,6 +96,11 @@ func (_c *ProjectMemberCreate) SetNillableID(v *uuid.UUID) *ProjectMemberCreate 
 		_c.SetID(*v)
 	}
 	return _c
+}
+
+// SetTenant sets the "tenant" edge to the Tenant entity.
+func (_c *ProjectMemberCreate) SetTenant(v *Tenant) *ProjectMemberCreate {
+	return _c.SetTenantID(v.ID)
 }
 
 // SetProject sets the "project" edge to the Project entity.
@@ -128,13 +148,17 @@ func (_c *ProjectMemberCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ProjectMemberCreate) defaults() {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := projectmember.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
 	if _, ok := _c.mutation.RoleInProject(); !ok {
 		v := projectmember.DefaultRoleInProject
 		_c.mutation.SetRoleInProject(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := projectmember.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
+	if _, ok := _c.mutation.JoinedAt(); !ok {
+		v := projectmember.DefaultJoinedAt()
+		_c.mutation.SetJoinedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := projectmember.DefaultID()
@@ -144,6 +168,9 @@ func (_c *ProjectMemberCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *ProjectMemberCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ProjectMember.created_at"`)}
+	}
 	if _, ok := _c.mutation.TenantID(); !ok {
 		return &ValidationError{Name: "tenant_id", err: errors.New(`ent: missing required field "ProjectMember.tenant_id"`)}
 	}
@@ -156,8 +183,11 @@ func (_c *ProjectMemberCreate) check() error {
 	if _, ok := _c.mutation.RoleInProject(); !ok {
 		return &ValidationError{Name: "role_in_project", err: errors.New(`ent: missing required field "ProjectMember.role_in_project"`)}
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ProjectMember.created_at"`)}
+	if _, ok := _c.mutation.JoinedAt(); !ok {
+		return &ValidationError{Name: "joined_at", err: errors.New(`ent: missing required field "ProjectMember.joined_at"`)}
+	}
+	if len(_c.mutation.TenantIDs()) == 0 {
+		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "ProjectMember.tenant"`)}
 	}
 	if len(_c.mutation.ProjectIDs()) == 0 {
 		return &ValidationError{Name: "project", err: errors.New(`ent: missing required edge "ProjectMember.project"`)}
@@ -200,17 +230,34 @@ func (_c *ProjectMemberCreate) createSpec() (*ProjectMember, *sqlgraph.CreateSpe
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
-	if value, ok := _c.mutation.TenantID(); ok {
-		_spec.SetField(projectmember.FieldTenantID, field.TypeUUID, value)
-		_node.TenantID = value
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(projectmember.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
 	}
 	if value, ok := _c.mutation.RoleInProject(); ok {
 		_spec.SetField(projectmember.FieldRoleInProject, field.TypeString, value)
 		_node.RoleInProject = value
 	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(projectmember.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
+	if value, ok := _c.mutation.JoinedAt(); ok {
+		_spec.SetField(projectmember.FieldJoinedAt, field.TypeTime, value)
+		_node.JoinedAt = value
+	}
+	if nodes := _c.mutation.TenantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   projectmember.TenantTable,
+			Columns: []string{projectmember.TenantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tenant.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.TenantID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ProjectIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

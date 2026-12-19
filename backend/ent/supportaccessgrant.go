@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 // SupportAccessGrant is the model entity for the SupportAccessGrant schema.
@@ -43,9 +44,13 @@ type SupportAccessGrant struct {
 type SupportAccessGrantEdges struct {
 	// Tenant holds the value of the tenant edge.
 	Tenant *Tenant `json:"tenant,omitempty"`
+	// GrantingUser holds the value of the granting_user edge.
+	GrantingUser *User `json:"granting_user,omitempty"`
+	// ReceivingUser holds the value of the receiving_user edge.
+	ReceivingUser *User `json:"receiving_user,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [3]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -57,6 +62,28 @@ func (e SupportAccessGrantEdges) TenantOrErr() (*Tenant, error) {
 		return nil, &NotFoundError{label: tenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
+}
+
+// GrantingUserOrErr returns the GrantingUser value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SupportAccessGrantEdges) GrantingUserOrErr() (*User, error) {
+	if e.GrantingUser != nil {
+		return e.GrantingUser, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "granting_user"}
+}
+
+// ReceivingUserOrErr returns the ReceivingUser value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SupportAccessGrantEdges) ReceivingUserOrErr() (*User, error) {
+	if e.ReceivingUser != nil {
+		return e.ReceivingUser, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "receiving_user"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -150,6 +177,16 @@ func (_m *SupportAccessGrant) Value(name string) (ent.Value, error) {
 // QueryTenant queries the "tenant" edge of the SupportAccessGrant entity.
 func (_m *SupportAccessGrant) QueryTenant() *TenantQuery {
 	return NewSupportAccessGrantClient(_m.config).QueryTenant(_m)
+}
+
+// QueryGrantingUser queries the "granting_user" edge of the SupportAccessGrant entity.
+func (_m *SupportAccessGrant) QueryGrantingUser() *UserQuery {
+	return NewSupportAccessGrantClient(_m.config).QueryGrantingUser(_m)
+}
+
+// QueryReceivingUser queries the "receiving_user" edge of the SupportAccessGrant entity.
+func (_m *SupportAccessGrant) QueryReceivingUser() *UserQuery {
+	return NewSupportAccessGrantClient(_m.config).QueryReceivingUser(_m)
 }
 
 // Update returns a builder for updating this SupportAccessGrant.

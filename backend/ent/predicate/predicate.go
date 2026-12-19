@@ -6,14 +6,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
-// Attachment is the predicate function for attachment builders.
-type Attachment func(*sql.Selector)
-
 // AuditLog is the predicate function for auditlog builders.
 type AuditLog func(*sql.Selector)
-
-// Comment is the predicate function for comment builders.
-type Comment func(*sql.Selector)
 
 // Notification is the predicate function for notification builders.
 type Notification func(*sql.Selector)
@@ -29,6 +23,12 @@ type SupportAccessGrant func(*sql.Selector)
 
 // Task is the predicate function for task builders.
 type Task func(*sql.Selector)
+
+// TaskAttachment is the predicate function for taskattachment builders.
+type TaskAttachment func(*sql.Selector)
+
+// TaskComment is the predicate function for taskcomment builders.
+type TaskComment func(*sql.Selector)
 
 // Tenant is the predicate function for tenant builders.
 type Tenant func(*sql.Selector)

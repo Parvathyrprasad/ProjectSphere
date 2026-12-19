@@ -335,12 +335,12 @@ func (_q *AuditLogQuery) WithActor(opts ...func(*UserQuery)) *AuditLogQuery {
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.AuditLog.Query().
-//		GroupBy(auditlog.FieldTenantID).
+//		GroupBy(auditlog.FieldCreatedAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *AuditLogQuery) GroupBy(field string, fields ...string) *AuditLogGroupBy {
@@ -358,11 +358,11 @@ func (_q *AuditLogQuery) GroupBy(field string, fields ...string) *AuditLogGroupB
 // Example:
 //
 //	var v []struct {
-//		TenantID uuid.UUID `json:"tenant_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //	}
 //
 //	client.AuditLog.Query().
-//		Select(auditlog.FieldTenantID).
+//		Select(auditlog.FieldCreatedAt).
 //		Scan(ctx, &v)
 func (_q *AuditLogQuery) Select(fields ...string) *AuditLogSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -449,7 +449,10 @@ func (_q *AuditLogQuery) loadTenant(ctx context.Context, query *TenantQuery, nod
 	ids := make([]uuid.UUID, 0, len(nodes))
 	nodeids := make(map[uuid.UUID][]*AuditLog)
 	for i := range nodes {
-		fk := nodes[i].TenantID
+		if nodes[i].TenantID == nil {
+			continue
+		}
+		fk := *nodes[i].TenantID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}
@@ -478,10 +481,7 @@ func (_q *AuditLogQuery) loadActor(ctx context.Context, query *UserQuery, nodes 
 	ids := make([]uuid.UUID, 0, len(nodes))
 	nodeids := make(map[uuid.UUID][]*AuditLog)
 	for i := range nodes {
-		if nodes[i].ActorID == nil {
-			continue
-		}
-		fk := *nodes[i].ActorID
+		fk := nodes[i].ActorID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}

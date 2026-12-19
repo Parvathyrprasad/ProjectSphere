@@ -58,20 +58,6 @@ func (_u *NotificationUpdate) SetNillableUserID(v *uuid.UUID) *NotificationUpdat
 	return _u
 }
 
-// SetType sets the "type" field.
-func (_u *NotificationUpdate) SetType(v string) *NotificationUpdate {
-	_u.mutation.SetType(v)
-	return _u
-}
-
-// SetNillableType sets the "type" field if the given value is not nil.
-func (_u *NotificationUpdate) SetNillableType(v *string) *NotificationUpdate {
-	if v != nil {
-		_u.SetType(*v)
-	}
-	return _u
-}
-
 // SetTitle sets the "title" field.
 func (_u *NotificationUpdate) SetTitle(v string) *NotificationUpdate {
 	_u.mutation.SetTitle(v)
@@ -170,14 +156,14 @@ func (_u *NotificationUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *NotificationUpdate) check() error {
-	if v, ok := _u.mutation.GetType(); ok {
-		if err := notification.TypeValidator(v); err != nil {
-			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "Notification.type": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.Title(); ok {
 		if err := notification.TitleValidator(v); err != nil {
 			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "Notification.title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Message(); ok {
+		if err := notification.MessageValidator(v); err != nil {
+			return &ValidationError{Name: "message", err: fmt.Errorf(`ent: validator failed for field "Notification.message": %w`, err)}
 		}
 	}
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
@@ -200,9 +186,6 @@ func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.GetType(); ok {
-		_spec.SetField(notification.FieldType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(notification.FieldTitle, field.TypeString, value)
@@ -319,20 +302,6 @@ func (_u *NotificationUpdateOne) SetNillableUserID(v *uuid.UUID) *NotificationUp
 	return _u
 }
 
-// SetType sets the "type" field.
-func (_u *NotificationUpdateOne) SetType(v string) *NotificationUpdateOne {
-	_u.mutation.SetType(v)
-	return _u
-}
-
-// SetNillableType sets the "type" field if the given value is not nil.
-func (_u *NotificationUpdateOne) SetNillableType(v *string) *NotificationUpdateOne {
-	if v != nil {
-		_u.SetType(*v)
-	}
-	return _u
-}
-
 // SetTitle sets the "title" field.
 func (_u *NotificationUpdateOne) SetTitle(v string) *NotificationUpdateOne {
 	_u.mutation.SetTitle(v)
@@ -444,14 +413,14 @@ func (_u *NotificationUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *NotificationUpdateOne) check() error {
-	if v, ok := _u.mutation.GetType(); ok {
-		if err := notification.TypeValidator(v); err != nil {
-			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "Notification.type": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.Title(); ok {
 		if err := notification.TitleValidator(v); err != nil {
 			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "Notification.title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Message(); ok {
+		if err := notification.MessageValidator(v); err != nil {
+			return &ValidationError{Name: "message", err: fmt.Errorf(`ent: validator failed for field "Notification.message": %w`, err)}
 		}
 	}
 	if _u.mutation.TenantCleared() && len(_u.mutation.TenantIDs()) > 0 {
@@ -491,9 +460,6 @@ func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notificati
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.GetType(); ok {
-		_spec.SetField(notification.FieldType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(notification.FieldTitle, field.TypeString, value)

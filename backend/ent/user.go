@@ -19,22 +19,22 @@ type User struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID uuid.UUID `json:"id,omitempty"`
-	// TenantID holds the value of the "tenant_id" field.
-	TenantID *uuid.UUID `json:"tenant_id,omitempty"`
-	// Email holds the value of the "email" field.
-	Email string `json:"email,omitempty"`
-	// PasswordHash holds the value of the "password_hash" field.
-	PasswordHash string `json:"password_hash,omitempty"`
-	// FullName holds the value of the "full_name" field.
-	FullName string `json:"full_name,omitempty"`
-	// Role holds the value of the "role" field.
-	Role user.Role `json:"role,omitempty"`
-	// IsActive holds the value of the "is_active" field.
-	IsActive bool `json:"is_active,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// TenantID holds the value of the "tenant_id" field.
+	TenantID *uuid.UUID `json:"tenant_id,omitempty"`
+	// FullName holds the value of the "full_name" field.
+	FullName string `json:"full_name,omitempty"`
+	// Email holds the value of the "email" field.
+	Email string `json:"email,omitempty"`
+	// PasswordHash holds the value of the "password_hash" field.
+	PasswordHash string `json:"-"`
+	// Role holds the value of the "role" field.
+	Role user.Role `json:"role,omitempty"`
+	// IsActive holds the value of the "is_active" field.
+	IsActive bool `json:"is_active,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -45,19 +45,29 @@ type User struct {
 type UserEdges struct {
 	// Tenant holds the value of the tenant edge.
 	Tenant *Tenant `json:"tenant,omitempty"`
-	// ProjectMembers holds the value of the project_members edge.
-	ProjectMembers []*ProjectMember `json:"project_members,omitempty"`
+	// ManagedProjects holds the value of the managed_projects edge.
+	ManagedProjects []*Project `json:"managed_projects,omitempty"`
+	// AssignedTasks holds the value of the assigned_tasks edge.
+	AssignedTasks []*Task `json:"assigned_tasks,omitempty"`
+	// CreatedTasks holds the value of the created_tasks edge.
+	CreatedTasks []*Task `json:"created_tasks,omitempty"`
+	// Memberships holds the value of the memberships edge.
+	Memberships []*ProjectMember `json:"memberships,omitempty"`
 	// Comments holds the value of the comments edge.
-	Comments []*Comment `json:"comments,omitempty"`
+	Comments []*TaskComment `json:"comments,omitempty"`
 	// Attachments holds the value of the attachments edge.
-	Attachments []*Attachment `json:"attachments,omitempty"`
+	Attachments []*TaskAttachment `json:"attachments,omitempty"`
 	// Notifications holds the value of the notifications edge.
 	Notifications []*Notification `json:"notifications,omitempty"`
 	// AuditLogs holds the value of the audit_logs edge.
 	AuditLogs []*AuditLog `json:"audit_logs,omitempty"`
+	// GrantedSupportAccessGrants holds the value of the granted_support_access_grants edge.
+	GrantedSupportAccessGrants []*SupportAccessGrant `json:"granted_support_access_grants,omitempty"`
+	// ReceivedSupportAccessGrants holds the value of the received_support_access_grants edge.
+	ReceivedSupportAccessGrants []*SupportAccessGrant `json:"received_support_access_grants,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [11]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -71,19 +81,46 @@ func (e UserEdges) TenantOrErr() (*Tenant, error) {
 	return nil, &NotLoadedError{edge: "tenant"}
 }
 
-// ProjectMembersOrErr returns the ProjectMembers value or an error if the edge
+// ManagedProjectsOrErr returns the ManagedProjects value or an error if the edge
 // was not loaded in eager-loading.
-func (e UserEdges) ProjectMembersOrErr() ([]*ProjectMember, error) {
+func (e UserEdges) ManagedProjectsOrErr() ([]*Project, error) {
 	if e.loadedTypes[1] {
-		return e.ProjectMembers, nil
+		return e.ManagedProjects, nil
 	}
-	return nil, &NotLoadedError{edge: "project_members"}
+	return nil, &NotLoadedError{edge: "managed_projects"}
+}
+
+// AssignedTasksOrErr returns the AssignedTasks value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AssignedTasksOrErr() ([]*Task, error) {
+	if e.loadedTypes[2] {
+		return e.AssignedTasks, nil
+	}
+	return nil, &NotLoadedError{edge: "assigned_tasks"}
+}
+
+// CreatedTasksOrErr returns the CreatedTasks value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) CreatedTasksOrErr() ([]*Task, error) {
+	if e.loadedTypes[3] {
+		return e.CreatedTasks, nil
+	}
+	return nil, &NotLoadedError{edge: "created_tasks"}
+}
+
+// MembershipsOrErr returns the Memberships value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) MembershipsOrErr() ([]*ProjectMember, error) {
+	if e.loadedTypes[4] {
+		return e.Memberships, nil
+	}
+	return nil, &NotLoadedError{edge: "memberships"}
 }
 
 // CommentsOrErr returns the Comments value or an error if the edge
 // was not loaded in eager-loading.
-func (e UserEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[2] {
+func (e UserEdges) CommentsOrErr() ([]*TaskComment, error) {
+	if e.loadedTypes[5] {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
@@ -91,8 +128,8 @@ func (e UserEdges) CommentsOrErr() ([]*Comment, error) {
 
 // AttachmentsOrErr returns the Attachments value or an error if the edge
 // was not loaded in eager-loading.
-func (e UserEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[3] {
+func (e UserEdges) AttachmentsOrErr() ([]*TaskAttachment, error) {
+	if e.loadedTypes[6] {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
@@ -101,7 +138,7 @@ func (e UserEdges) AttachmentsOrErr() ([]*Attachment, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[7] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -110,10 +147,28 @@ func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
 // AuditLogsOrErr returns the AuditLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AuditLogsOrErr() ([]*AuditLog, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[8] {
 		return e.AuditLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "audit_logs"}
+}
+
+// GrantedSupportAccessGrantsOrErr returns the GrantedSupportAccessGrants value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) GrantedSupportAccessGrantsOrErr() ([]*SupportAccessGrant, error) {
+	if e.loadedTypes[9] {
+		return e.GrantedSupportAccessGrants, nil
+	}
+	return nil, &NotLoadedError{edge: "granted_support_access_grants"}
+}
+
+// ReceivedSupportAccessGrantsOrErr returns the ReceivedSupportAccessGrants value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ReceivedSupportAccessGrantsOrErr() ([]*SupportAccessGrant, error) {
+	if e.loadedTypes[10] {
+		return e.ReceivedSupportAccessGrants, nil
+	}
+	return nil, &NotLoadedError{edge: "received_support_access_grants"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -125,7 +180,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case user.FieldIsActive:
 			values[i] = new(sql.NullBool)
-		case user.FieldEmail, user.FieldPasswordHash, user.FieldFullName, user.FieldRole:
+		case user.FieldFullName, user.FieldEmail, user.FieldPasswordHash, user.FieldRole:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -152,12 +207,30 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.ID = *value
 			}
+		case user.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case user.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
 		case user.FieldTenantID:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value.Valid {
 				_m.TenantID = new(uuid.UUID)
 				*_m.TenantID = *value.S.(*uuid.UUID)
+			}
+		case user.FieldFullName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field full_name", values[i])
+			} else if value.Valid {
+				_m.FullName = value.String
 			}
 		case user.FieldEmail:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -171,12 +244,6 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PasswordHash = value.String
 			}
-		case user.FieldFullName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field full_name", values[i])
-			} else if value.Valid {
-				_m.FullName = value.String
-			}
 		case user.FieldRole:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field role", values[i])
@@ -188,18 +255,6 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field is_active", values[i])
 			} else if value.Valid {
 				_m.IsActive = value.Bool
-			}
-		case user.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case user.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -219,18 +274,33 @@ func (_m *User) QueryTenant() *TenantQuery {
 	return NewUserClient(_m.config).QueryTenant(_m)
 }
 
-// QueryProjectMembers queries the "project_members" edge of the User entity.
-func (_m *User) QueryProjectMembers() *ProjectMemberQuery {
-	return NewUserClient(_m.config).QueryProjectMembers(_m)
+// QueryManagedProjects queries the "managed_projects" edge of the User entity.
+func (_m *User) QueryManagedProjects() *ProjectQuery {
+	return NewUserClient(_m.config).QueryManagedProjects(_m)
+}
+
+// QueryAssignedTasks queries the "assigned_tasks" edge of the User entity.
+func (_m *User) QueryAssignedTasks() *TaskQuery {
+	return NewUserClient(_m.config).QueryAssignedTasks(_m)
+}
+
+// QueryCreatedTasks queries the "created_tasks" edge of the User entity.
+func (_m *User) QueryCreatedTasks() *TaskQuery {
+	return NewUserClient(_m.config).QueryCreatedTasks(_m)
+}
+
+// QueryMemberships queries the "memberships" edge of the User entity.
+func (_m *User) QueryMemberships() *ProjectMemberQuery {
+	return NewUserClient(_m.config).QueryMemberships(_m)
 }
 
 // QueryComments queries the "comments" edge of the User entity.
-func (_m *User) QueryComments() *CommentQuery {
+func (_m *User) QueryComments() *TaskCommentQuery {
 	return NewUserClient(_m.config).QueryComments(_m)
 }
 
 // QueryAttachments queries the "attachments" edge of the User entity.
-func (_m *User) QueryAttachments() *AttachmentQuery {
+func (_m *User) QueryAttachments() *TaskAttachmentQuery {
 	return NewUserClient(_m.config).QueryAttachments(_m)
 }
 
@@ -242,6 +312,16 @@ func (_m *User) QueryNotifications() *NotificationQuery {
 // QueryAuditLogs queries the "audit_logs" edge of the User entity.
 func (_m *User) QueryAuditLogs() *AuditLogQuery {
 	return NewUserClient(_m.config).QueryAuditLogs(_m)
+}
+
+// QueryGrantedSupportAccessGrants queries the "granted_support_access_grants" edge of the User entity.
+func (_m *User) QueryGrantedSupportAccessGrants() *SupportAccessGrantQuery {
+	return NewUserClient(_m.config).QueryGrantedSupportAccessGrants(_m)
+}
+
+// QueryReceivedSupportAccessGrants queries the "received_support_access_grants" edge of the User entity.
+func (_m *User) QueryReceivedSupportAccessGrants() *SupportAccessGrantQuery {
+	return NewUserClient(_m.config).QueryReceivedSupportAccessGrants(_m)
 }
 
 // Update returns a builder for updating this User.
@@ -267,31 +347,30 @@ func (_m *User) String() string {
 	var builder strings.Builder
 	builder.WriteString("User(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
 	if v := _m.TenantID; v != nil {
 		builder.WriteString("tenant_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
+	builder.WriteString("full_name=")
+	builder.WriteString(_m.FullName)
+	builder.WriteString(", ")
 	builder.WriteString("email=")
 	builder.WriteString(_m.Email)
 	builder.WriteString(", ")
-	builder.WriteString("password_hash=")
-	builder.WriteString(_m.PasswordHash)
-	builder.WriteString(", ")
-	builder.WriteString("full_name=")
-	builder.WriteString(_m.FullName)
+	builder.WriteString("password_hash=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("role=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Role))
 	builder.WriteString(", ")
 	builder.WriteString("is_active=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsActive))
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }

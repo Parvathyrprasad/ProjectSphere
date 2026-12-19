@@ -1,40 +1,80 @@
 package schema
 
 import (
-"time"
-
-"entgo.io/ent"
-"entgo.io/ent/schema/edge"
-"entgo.io/ent/schema/field"
-"github.com/google/uuid"
+	"entgo.io/ent"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 )
 
 type Tenant struct {
-ent.Schema
+	ent.Schema
+}
+
+// BaseMixin provides id and created_at.
+// UpdatedMixin provides updated_at.
+func (Tenant) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		BaseMixin{},
+		UpdatedMixin{},
+	}
 }
 
 func (Tenant) Fields() []ent.Field {
-return []ent.Field{
-field.UUID("id", uuid.UUID{}).Default(uuid.New).Immutable().Unique(),
-field.String("name").NotEmpty(),
-field.String("slug").Unique().NotEmpty(),
-field.String("contact_email").Optional().Nillable(),
-field.String("contact_phone").Optional().Nillable(),
-field.Enum("status").Values("ACTIVE", "INACTIVE").Default("ACTIVE"),
-field.Time("created_at").Default(time.Now).Immutable(),
-field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
-}
+	return []ent.Field{
+		// Organization name.
+		field.String("name").
+			NotEmpty(),
+
+		// Unique organization identifier.
+		field.String("slug").
+			NotEmpty().
+			Unique(),
+
+		// Organization contact email.
+		field.String("contact_email").
+			NotEmpty(),
+
+		// Organization account status.
+		field.Enum("status").
+			Values("ACTIVE", "INACTIVE").
+			Default("ACTIVE"),
+	}
 }
 
 func (Tenant) Edges() []ent.Edge {
-return []ent.Edge{
-edge.To("users", User.Type),
-edge.To("projects", Project.Type),
-edge.To("tasks", Task.Type),
-edge.To("comments", Comment.Type),
-edge.To("attachments", Attachment.Type),
-edge.To("notifications", Notification.Type),
-edge.To("audit_logs", AuditLog.Type),
-edge.To("support_access_grants", SupportAccessGrant.Type),
+	return []ent.Edge{
+		// Users belonging to this organization.
+		edge.To("users", User.Type),
+
+		// Projects owned by this organization.
+		edge.To("projects", Project.Type),
+
+		// Project memberships belonging to this organization.
+		edge.To("project_members", ProjectMember.Type),
+
+		// Tasks belonging to this organization.
+		edge.To("tasks", Task.Type),
+
+		// Task comments belonging to this organization.
+		edge.To("task_comments", TaskComment.Type),
+
+		// Task attachments belonging to this organization.
+		edge.To("task_attachments", TaskAttachment.Type),
+
+		// Notifications belonging to this organization.
+		edge.To("notifications", Notification.Type),
+
+		// Audit history belonging to this organization.
+		edge.To("audit_logs", AuditLog.Type),
+
+		// Explicitly authorized support access.
+		edge.To("support_access_grants", SupportAccessGrant.Type),
+	}
 }
+
+func (Tenant) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("status"),
+	}
 }

@@ -23,23 +23,37 @@ type AuditLogCreate struct {
 	hooks    []Hook
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *AuditLogCreate) SetCreatedAt(v time.Time) *AuditLogCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *AuditLogCreate) SetNillableCreatedAt(v *time.Time) *AuditLogCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetTenantID sets the "tenant_id" field.
 func (_c *AuditLogCreate) SetTenantID(v uuid.UUID) *AuditLogCreate {
 	_c.mutation.SetTenantID(v)
 	return _c
 }
 
-// SetActorID sets the "actor_id" field.
-func (_c *AuditLogCreate) SetActorID(v uuid.UUID) *AuditLogCreate {
-	_c.mutation.SetActorID(v)
+// SetNillableTenantID sets the "tenant_id" field if the given value is not nil.
+func (_c *AuditLogCreate) SetNillableTenantID(v *uuid.UUID) *AuditLogCreate {
+	if v != nil {
+		_c.SetTenantID(*v)
+	}
 	return _c
 }
 
-// SetNillableActorID sets the "actor_id" field if the given value is not nil.
-func (_c *AuditLogCreate) SetNillableActorID(v *uuid.UUID) *AuditLogCreate {
-	if v != nil {
-		_c.SetActorID(*v)
-	}
+// SetActorID sets the "actor_id" field.
+func (_c *AuditLogCreate) SetActorID(v uuid.UUID) *AuditLogCreate {
+	_c.mutation.SetActorID(v)
 	return _c
 }
 
@@ -56,36 +70,14 @@ func (_c *AuditLogCreate) SetEntityType(v string) *AuditLogCreate {
 }
 
 // SetEntityID sets the "entity_id" field.
-func (_c *AuditLogCreate) SetEntityID(v uuid.UUID) *AuditLogCreate {
+func (_c *AuditLogCreate) SetEntityID(v string) *AuditLogCreate {
 	_c.mutation.SetEntityID(v)
-	return _c
-}
-
-// SetNillableEntityID sets the "entity_id" field if the given value is not nil.
-func (_c *AuditLogCreate) SetNillableEntityID(v *uuid.UUID) *AuditLogCreate {
-	if v != nil {
-		_c.SetEntityID(*v)
-	}
 	return _c
 }
 
 // SetMetadata sets the "metadata" field.
 func (_c *AuditLogCreate) SetMetadata(v map[string]interface{}) *AuditLogCreate {
 	_c.mutation.SetMetadata(v)
-	return _c
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (_c *AuditLogCreate) SetCreatedAt(v time.Time) *AuditLogCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *AuditLogCreate) SetNillableCreatedAt(v *time.Time) *AuditLogCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
 	return _c
 }
 
@@ -160,8 +152,11 @@ func (_c *AuditLogCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *AuditLogCreate) check() error {
-	if _, ok := _c.mutation.TenantID(); !ok {
-		return &ValidationError{Name: "tenant_id", err: errors.New(`ent: missing required field "AuditLog.tenant_id"`)}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "AuditLog.created_at"`)}
+	}
+	if _, ok := _c.mutation.ActorID(); !ok {
+		return &ValidationError{Name: "actor_id", err: errors.New(`ent: missing required field "AuditLog.actor_id"`)}
 	}
 	if _, ok := _c.mutation.Action(); !ok {
 		return &ValidationError{Name: "action", err: errors.New(`ent: missing required field "AuditLog.action"`)}
@@ -179,11 +174,16 @@ func (_c *AuditLogCreate) check() error {
 			return &ValidationError{Name: "entity_type", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_type": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "AuditLog.created_at"`)}
+	if _, ok := _c.mutation.EntityID(); !ok {
+		return &ValidationError{Name: "entity_id", err: errors.New(`ent: missing required field "AuditLog.entity_id"`)}
 	}
-	if len(_c.mutation.TenantIDs()) == 0 {
-		return &ValidationError{Name: "tenant", err: errors.New(`ent: missing required edge "AuditLog.tenant"`)}
+	if v, ok := _c.mutation.EntityID(); ok {
+		if err := auditlog.EntityIDValidator(v); err != nil {
+			return &ValidationError{Name: "entity_id", err: fmt.Errorf(`ent: validator failed for field "AuditLog.entity_id": %w`, err)}
+		}
+	}
+	if len(_c.mutation.ActorIDs()) == 0 {
+		return &ValidationError{Name: "actor", err: errors.New(`ent: missing required edge "AuditLog.actor"`)}
 	}
 	return nil
 }
@@ -220,6 +220,10 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = &id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(auditlog.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
 	if value, ok := _c.mutation.Action(); ok {
 		_spec.SetField(auditlog.FieldAction, field.TypeString, value)
 		_node.Action = value
@@ -229,16 +233,12 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		_node.EntityType = value
 	}
 	if value, ok := _c.mutation.EntityID(); ok {
-		_spec.SetField(auditlog.FieldEntityID, field.TypeUUID, value)
-		_node.EntityID = &value
+		_spec.SetField(auditlog.FieldEntityID, field.TypeString, value)
+		_node.EntityID = value
 	}
 	if value, ok := _c.mutation.Metadata(); ok {
 		_spec.SetField(auditlog.FieldMetadata, field.TypeJSON, value)
 		_node.Metadata = value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(auditlog.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
 	}
 	if nodes := _c.mutation.TenantIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -254,7 +254,7 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.TenantID = nodes[0]
+		_node.TenantID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ActorIDs(); len(nodes) > 0 {
@@ -271,7 +271,7 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.ActorID = &nodes[0]
+		_node.ActorID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

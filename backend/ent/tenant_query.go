@@ -13,14 +13,15 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/projectsphere/backend/ent/attachment"
 	"github.com/projectsphere/backend/ent/auditlog"
-	"github.com/projectsphere/backend/ent/comment"
 	"github.com/projectsphere/backend/ent/notification"
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
+	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/supportaccessgrant"
 	"github.com/projectsphere/backend/ent/task"
+	"github.com/projectsphere/backend/ent/taskattachment"
+	"github.com/projectsphere/backend/ent/taskcomment"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
 )
@@ -34,9 +35,10 @@ type TenantQuery struct {
 	predicates              []predicate.Tenant
 	withUsers               *UserQuery
 	withProjects            *ProjectQuery
+	withProjectMembers      *ProjectMemberQuery
 	withTasks               *TaskQuery
-	withComments            *CommentQuery
-	withAttachments         *AttachmentQuery
+	withTaskComments        *TaskCommentQuery
+	withTaskAttachments     *TaskAttachmentQuery
 	withNotifications       *NotificationQuery
 	withAuditLogs           *AuditLogQuery
 	withSupportAccessGrants *SupportAccessGrantQuery
@@ -120,6 +122,28 @@ func (_q *TenantQuery) QueryProjects() *ProjectQuery {
 	return query
 }
 
+// QueryProjectMembers chains the current query on the "project_members" edge.
+func (_q *TenantQuery) QueryProjectMembers() *ProjectMemberQuery {
+	query := (&ProjectMemberClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tenant.Table, tenant.FieldID, selector),
+			sqlgraph.To(projectmember.Table, projectmember.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, tenant.ProjectMembersTable, tenant.ProjectMembersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryTasks chains the current query on the "tasks" edge.
 func (_q *TenantQuery) QueryTasks() *TaskQuery {
 	query := (&TaskClient{config: _q.config}).Query()
@@ -142,9 +166,9 @@ func (_q *TenantQuery) QueryTasks() *TaskQuery {
 	return query
 }
 
-// QueryComments chains the current query on the "comments" edge.
-func (_q *TenantQuery) QueryComments() *CommentQuery {
-	query := (&CommentClient{config: _q.config}).Query()
+// QueryTaskComments chains the current query on the "task_comments" edge.
+func (_q *TenantQuery) QueryTaskComments() *TaskCommentQuery {
+	query := (&TaskCommentClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -155,8 +179,8 @@ func (_q *TenantQuery) QueryComments() *CommentQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(tenant.Table, tenant.FieldID, selector),
-			sqlgraph.To(comment.Table, comment.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, tenant.CommentsTable, tenant.CommentsColumn),
+			sqlgraph.To(taskcomment.Table, taskcomment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, tenant.TaskCommentsTable, tenant.TaskCommentsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -164,9 +188,9 @@ func (_q *TenantQuery) QueryComments() *CommentQuery {
 	return query
 }
 
-// QueryAttachments chains the current query on the "attachments" edge.
-func (_q *TenantQuery) QueryAttachments() *AttachmentQuery {
-	query := (&AttachmentClient{config: _q.config}).Query()
+// QueryTaskAttachments chains the current query on the "task_attachments" edge.
+func (_q *TenantQuery) QueryTaskAttachments() *TaskAttachmentQuery {
+	query := (&TaskAttachmentClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -177,8 +201,8 @@ func (_q *TenantQuery) QueryAttachments() *AttachmentQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(tenant.Table, tenant.FieldID, selector),
-			sqlgraph.To(attachment.Table, attachment.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, tenant.AttachmentsTable, tenant.AttachmentsColumn),
+			sqlgraph.To(taskattachment.Table, taskattachment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, tenant.TaskAttachmentsTable, tenant.TaskAttachmentsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -446,9 +470,10 @@ func (_q *TenantQuery) Clone() *TenantQuery {
 		predicates:              append([]predicate.Tenant{}, _q.predicates...),
 		withUsers:               _q.withUsers.Clone(),
 		withProjects:            _q.withProjects.Clone(),
+		withProjectMembers:      _q.withProjectMembers.Clone(),
 		withTasks:               _q.withTasks.Clone(),
-		withComments:            _q.withComments.Clone(),
-		withAttachments:         _q.withAttachments.Clone(),
+		withTaskComments:        _q.withTaskComments.Clone(),
+		withTaskAttachments:     _q.withTaskAttachments.Clone(),
 		withNotifications:       _q.withNotifications.Clone(),
 		withAuditLogs:           _q.withAuditLogs.Clone(),
 		withSupportAccessGrants: _q.withSupportAccessGrants.Clone(),
@@ -480,6 +505,17 @@ func (_q *TenantQuery) WithProjects(opts ...func(*ProjectQuery)) *TenantQuery {
 	return _q
 }
 
+// WithProjectMembers tells the query-builder to eager-load the nodes that are connected to
+// the "project_members" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TenantQuery) WithProjectMembers(opts ...func(*ProjectMemberQuery)) *TenantQuery {
+	query := (&ProjectMemberClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withProjectMembers = query
+	return _q
+}
+
 // WithTasks tells the query-builder to eager-load the nodes that are connected to
 // the "tasks" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *TenantQuery) WithTasks(opts ...func(*TaskQuery)) *TenantQuery {
@@ -491,25 +527,25 @@ func (_q *TenantQuery) WithTasks(opts ...func(*TaskQuery)) *TenantQuery {
 	return _q
 }
 
-// WithComments tells the query-builder to eager-load the nodes that are connected to
-// the "comments" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TenantQuery) WithComments(opts ...func(*CommentQuery)) *TenantQuery {
-	query := (&CommentClient{config: _q.config}).Query()
+// WithTaskComments tells the query-builder to eager-load the nodes that are connected to
+// the "task_comments" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TenantQuery) WithTaskComments(opts ...func(*TaskCommentQuery)) *TenantQuery {
+	query := (&TaskCommentClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withComments = query
+	_q.withTaskComments = query
 	return _q
 }
 
-// WithAttachments tells the query-builder to eager-load the nodes that are connected to
-// the "attachments" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TenantQuery) WithAttachments(opts ...func(*AttachmentQuery)) *TenantQuery {
-	query := (&AttachmentClient{config: _q.config}).Query()
+// WithTaskAttachments tells the query-builder to eager-load the nodes that are connected to
+// the "task_attachments" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TenantQuery) WithTaskAttachments(opts ...func(*TaskAttachmentQuery)) *TenantQuery {
+	query := (&TaskAttachmentClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withAttachments = query
+	_q.withTaskAttachments = query
 	return _q
 }
 
@@ -552,12 +588,12 @@ func (_q *TenantQuery) WithSupportAccessGrants(opts ...func(*SupportAccessGrantQ
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Tenant.Query().
-//		GroupBy(tenant.FieldName).
+//		GroupBy(tenant.FieldCreatedAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TenantQuery) GroupBy(field string, fields ...string) *TenantGroupBy {
@@ -575,11 +611,11 @@ func (_q *TenantQuery) GroupBy(field string, fields ...string) *TenantGroupBy {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //	}
 //
 //	client.Tenant.Query().
-//		Select(tenant.FieldName).
+//		Select(tenant.FieldCreatedAt).
 //		Scan(ctx, &v)
 func (_q *TenantQuery) Select(fields ...string) *TenantSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -624,12 +660,13 @@ func (_q *TenantQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Tenan
 	var (
 		nodes       = []*Tenant{}
 		_spec       = _q.querySpec()
-		loadedTypes = [8]bool{
+		loadedTypes = [9]bool{
 			_q.withUsers != nil,
 			_q.withProjects != nil,
+			_q.withProjectMembers != nil,
 			_q.withTasks != nil,
-			_q.withComments != nil,
-			_q.withAttachments != nil,
+			_q.withTaskComments != nil,
+			_q.withTaskAttachments != nil,
 			_q.withNotifications != nil,
 			_q.withAuditLogs != nil,
 			_q.withSupportAccessGrants != nil,
@@ -667,6 +704,13 @@ func (_q *TenantQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Tenan
 			return nil, err
 		}
 	}
+	if query := _q.withProjectMembers; query != nil {
+		if err := _q.loadProjectMembers(ctx, query, nodes,
+			func(n *Tenant) { n.Edges.ProjectMembers = []*ProjectMember{} },
+			func(n *Tenant, e *ProjectMember) { n.Edges.ProjectMembers = append(n.Edges.ProjectMembers, e) }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withTasks; query != nil {
 		if err := _q.loadTasks(ctx, query, nodes,
 			func(n *Tenant) { n.Edges.Tasks = []*Task{} },
@@ -674,17 +718,17 @@ func (_q *TenantQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Tenan
 			return nil, err
 		}
 	}
-	if query := _q.withComments; query != nil {
-		if err := _q.loadComments(ctx, query, nodes,
-			func(n *Tenant) { n.Edges.Comments = []*Comment{} },
-			func(n *Tenant, e *Comment) { n.Edges.Comments = append(n.Edges.Comments, e) }); err != nil {
+	if query := _q.withTaskComments; query != nil {
+		if err := _q.loadTaskComments(ctx, query, nodes,
+			func(n *Tenant) { n.Edges.TaskComments = []*TaskComment{} },
+			func(n *Tenant, e *TaskComment) { n.Edges.TaskComments = append(n.Edges.TaskComments, e) }); err != nil {
 			return nil, err
 		}
 	}
-	if query := _q.withAttachments; query != nil {
-		if err := _q.loadAttachments(ctx, query, nodes,
-			func(n *Tenant) { n.Edges.Attachments = []*Attachment{} },
-			func(n *Tenant, e *Attachment) { n.Edges.Attachments = append(n.Edges.Attachments, e) }); err != nil {
+	if query := _q.withTaskAttachments; query != nil {
+		if err := _q.loadTaskAttachments(ctx, query, nodes,
+			func(n *Tenant) { n.Edges.TaskAttachments = []*TaskAttachment{} },
+			func(n *Tenant, e *TaskAttachment) { n.Edges.TaskAttachments = append(n.Edges.TaskAttachments, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -777,6 +821,36 @@ func (_q *TenantQuery) loadProjects(ctx context.Context, query *ProjectQuery, no
 	}
 	return nil
 }
+func (_q *TenantQuery) loadProjectMembers(ctx context.Context, query *ProjectMemberQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *ProjectMember)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Tenant)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(projectmember.FieldTenantID)
+	}
+	query.Where(predicate.ProjectMember(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(tenant.ProjectMembersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TenantID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "tenant_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 func (_q *TenantQuery) loadTasks(ctx context.Context, query *TaskQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *Task)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[uuid.UUID]*Tenant)
@@ -807,7 +881,7 @@ func (_q *TenantQuery) loadTasks(ctx context.Context, query *TaskQuery, nodes []
 	}
 	return nil
 }
-func (_q *TenantQuery) loadComments(ctx context.Context, query *CommentQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *Comment)) error {
+func (_q *TenantQuery) loadTaskComments(ctx context.Context, query *TaskCommentQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *TaskComment)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[uuid.UUID]*Tenant)
 	for i := range nodes {
@@ -818,10 +892,10 @@ func (_q *TenantQuery) loadComments(ctx context.Context, query *CommentQuery, no
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(comment.FieldTenantID)
+		query.ctx.AppendFieldOnce(taskcomment.FieldTenantID)
 	}
-	query.Where(predicate.Comment(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(tenant.CommentsColumn), fks...))
+	query.Where(predicate.TaskComment(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(tenant.TaskCommentsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -837,7 +911,7 @@ func (_q *TenantQuery) loadComments(ctx context.Context, query *CommentQuery, no
 	}
 	return nil
 }
-func (_q *TenantQuery) loadAttachments(ctx context.Context, query *AttachmentQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *Attachment)) error {
+func (_q *TenantQuery) loadTaskAttachments(ctx context.Context, query *TaskAttachmentQuery, nodes []*Tenant, init func(*Tenant), assign func(*Tenant, *TaskAttachment)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[uuid.UUID]*Tenant)
 	for i := range nodes {
@@ -848,10 +922,10 @@ func (_q *TenantQuery) loadAttachments(ctx context.Context, query *AttachmentQue
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(attachment.FieldTenantID)
+		query.ctx.AppendFieldOnce(taskattachment.FieldTenantID)
 	}
-	query.Where(predicate.Attachment(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(tenant.AttachmentsColumn), fks...))
+	query.Where(predicate.TaskAttachment(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(tenant.TaskAttachmentsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -919,9 +993,12 @@ func (_q *TenantQuery) loadAuditLogs(ctx context.Context, query *AuditLogQuery, 
 	}
 	for _, n := range neighbors {
 		fk := n.TenantID
-		node, ok := nodeids[fk]
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "tenant_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
 		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "tenant_id" returned %v for node %v`, fk, n.ID)
+			return fmt.Errorf(`unexpected referenced foreign-key "tenant_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}
