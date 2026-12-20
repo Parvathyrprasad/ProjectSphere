@@ -1,0 +1,647 @@
+<div class="projects-page">
+
+  <!-- Page heading -->
+  <header class="page-header">
+    <div>
+      <p class="page-eyebrow">WORKSPACE</p>
+      <h1>Projects</h1>
+      <p class="page-description">
+        Manage and track your organization's projects.
+      </p>
+    </div>
+
+    @if (canManageProjects()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="openCreateModal()"
+      >
+        <span>+</span>
+        Create Project
+      </button>
+    }
+  </header>
+
+  <!-- Notifications -->
+  @if (successMessage()) {
+    <div class="alert alert-success" role="status">
+      <span>{{ successMessage() }}</span>
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss message"
+        (click)="successMessage.set('')"
+      >
+        ×
+      </button>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss error"
+        (click)="errorMessage.set('')"
+      >
+        ×
+      </button>
+    </div>
+  }
+
+  <!-- Summary -->
+  <section class="summary-card">
+    <div class="summary-icon">P</div>
+    <div>
+      <span class="summary-label">Total Projects</span>
+      <strong class="summary-value">{{ total() }}</strong>
+    </div>
+  </section>
+
+  <!-- Projects table section -->
+  <section class="projects-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>All Projects</h2>
+        <p>View and manage your projects.</p>
+      </div>
+    </div>
+
+    <!-- Search and filters -->
+    <div class="filter-toolbar">
+
+      <div class="search-field">
+        <span class="search-icon">⌕</span>
+        <input
+          type="search"
+          name="search"
+          placeholder="Search projects..."
+          aria-label="Search projects"
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="onFiltersChanged()"
+        />
+      </div>
+
+      <select
+        name="statusFilter"
+        aria-label="Filter by project status"
+        [(ngModel)]="statusFilter"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="">All statuses</option>
+        @for (status of statusOptions; track status) {
+          <option [value]="status">
+            {{ status.replace('_', ' ') }}
+          </option>
+        }
+      </select>
+
+      <select
+        name="priorityFilter"
+        aria-label="Filter by project priority"
+        [(ngModel)]="priorityFilter"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="">All priorities</option>
+        @for (priority of priorityOptions; track priority) {
+          <option [value]="priority">
+            {{ priority }}
+          </option>
+        }
+      </select>
+
+      <select
+        name="sortBy"
+        aria-label="Sort projects by"
+        [(ngModel)]="sortBy"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="created_at">Recently created</option>
+        <option value="name">Project name</option>
+      </select>
+
+      <button
+        type="button"
+        class="btn btn-secondary sort-order-button"
+        (click)="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'; onFiltersChanged()"
+        [attr.aria-label]="'Sort ' + (sortOrder === 'asc' ? 'descending' : 'ascending')"
+      >
+        {{ sortOrder === 'asc' ? '↑ Ascending' : '↓ Descending' }}
+      </button>
+
+    </div>
+
+    <!-- Loading state -->
+    @if (loading()) {
+      <div class="loading-state">
+        <span class="spinner"></span>
+        <p>Loading projects...</p>
+      </div>
+    }
+
+    <!-- Projects table -->
+    @if (!loading() && projects().length > 0) {
+      <div class="table-wrapper">
+        <table class="projects-table">
+          <thead>
+            <tr>
+              <th>PROJECT</th>
+              <th>PROJECT MANAGER</th>
+              <th>STATUS</th>
+              <th>PRIORITY</th>
+              <th>START DATE</th>
+              <th>DUE DATE</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (project of projects(); track project.id) {
+              <tr>
+                <td>
+                  <div class="project-info">
+                    <strong>{{ project.name }}</strong>
+                    <span>
+                      {{ project.description || 'No description provided' }}
+                    </span>
+                  </div>
+                </td>
+
+                <td>
+                  <span class="manager-name">
+                    {{ managerName(project) }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-planned]="project.status === 'PLANNED'"
+                    [class.status-active]="project.status === 'ACTIVE'"
+                    [class.status-completed]="project.status === 'COMPLETED'"
+                    [class.status-on-hold]="project.status === 'ON_HOLD'"
+                  >
+                    {{ project.status.replace('_', ' ') }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="priority-badge"
+                    [class.priority-low]="project.priority === 'LOW'"
+                    [class.priority-medium]="project.priority === 'MEDIUM'"
+                    [class.priority-high]="project.priority === 'HIGH'"
+                  >
+                    {{ project.priority }}
+                  </span>
+                </td>
+
+                <td>
+                  {{ project.start_date ? (project.start_date | date:'mediumDate') : '—' }}
+                </td>
+
+                <td>
+                  {{ project.end_date ? (project.end_date | date:'mediumDate') : '—' }}
+                </td>
+
+                <td>
+                  <div class="action-buttons">
+
+                    @if (canManageProjects()) {
+                      <button
+                        type="button"
+                        class="action-button edit-button"
+                        (click)="openEditModal(project)"
+                        aria-label="Edit project"
+                      >
+                        Edit
+                      </button>
+                    }
+
+                    @if (canDeleteProjects()) {
+                      <button
+                        type="button"
+                        class="action-button delete-button"
+                        (click)="askDeleteConfirmation(project)"
+                        aria-label="Delete project"
+                      >
+                        Delete
+                      </button>
+                    }
+
+                    @if (!canManageProjects() && !canDeleteProjects()) {
+                      <span class="read-only-label">View only</span>
+                    }
+
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <!-- Empty state -->
+    @if (!loading() && projects().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">P</div>
+
+        <h3>No projects found</h3>
+
+        <p>
+          @if (searchTerm || statusFilter || priorityFilter) {
+            Try changing your search or filter criteria.
+          } @else {
+            Your organization has not created any projects yet.
+          }
+        </p>
+
+        @if (canManageProjects() && !searchTerm && !statusFilter && !priorityFilter) {
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="openCreateModal()"
+          >
+            Create your first project
+          </button>
+        }
+      </div>
+    }
+
+    <!-- Pagination -->
+    @if (!loading() && total() > 0) {
+      <div class="pagination">
+
+        <span class="pagination-info">
+          Showing {{ startRecord() }}–{{ endRecord() }}
+          of {{ total() }} projects
+        </span>
+
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() <= 1"
+            (click)="changePage(page() - 1)"
+          >
+            Previous
+          </button>
+
+          <span class="page-indicator">
+            Page {{ page() }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() >= totalPages()"
+            (click)="changePage(page() + 1)"
+          >
+            Next
+          </button>
+        </div>
+
+      </div>
+    }
+
+  </section>
+
+  <!-- Create / Edit Project Modal -->
+  @if (showFormModal()) {
+    <div
+      class="modal-backdrop"
+      (click)="closeFormModal()"
+    >
+      <section
+        class="project-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="modal-header">
+          <div>
+            <p class="modal-eyebrow">
+              PROJECT MANAGEMENT
+            </p>
+
+            <h2 id="project-modal-title">
+              {{ editingProjectId() ? 'Edit Project' : 'Create Project' }}
+            </h2>
+
+            <p>
+              {{
+                editingProjectId()
+                  ? 'Update your project information.'
+                  : 'Add a new project to your organization.'
+              }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Close modal"
+            [disabled]="saving()"
+            (click)="closeFormModal()"
+          >
+            ×
+          </button>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="alert alert-error modal-error" role="alert">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <!-- Reactive project form -->
+        <form
+          class="project-form"
+          [formGroup]="projectForm"
+          (ngSubmit)="submitProject()"
+        >
+
+          <!-- Project name -->
+          <div class="form-group">
+            <label for="project-name">
+              Project Name <span class="required">*</span>
+            </label>
+
+            <input
+              id="project-name"
+              type="text"
+              formControlName="name"
+              maxlength="200"
+              placeholder="Enter project name"
+              [attr.aria-invalid]="
+                projectForm.controls.name.invalid &&
+                projectForm.controls.name.touched
+              "
+            />
+
+            @if (
+              projectForm.controls.name.invalid &&
+              projectForm.controls.name.touched
+            ) {
+              <small class="field-error" role="alert">
+                @if (
+                  projectForm.controls.name.hasError('required') ||
+                  projectForm.controls.name.hasError('whitespace')
+                ) {
+                  Project name is required.
+                } @else if (
+                  projectForm.controls.name.hasError('maxlength')
+                ) {
+                  Project name cannot exceed 200 characters.
+                }
+              </small>
+            }
+          </div>
+
+          <!-- Project description -->
+          <div class="form-group">
+            <label for="project-description">
+              Description
+            </label>
+
+            <textarea
+              id="project-description"
+              formControlName="description"
+              maxlength="5000"
+              rows="3"
+              placeholder="Describe the project..."
+            ></textarea>
+
+            @if (
+              projectForm.controls.description.hasError('maxlength') &&
+              projectForm.controls.description.touched
+            ) {
+              <small class="field-error" role="alert">
+                Description cannot exceed 5000 characters.
+              </small>
+            }
+          </div>
+
+          <!-- Project manager -->
+          @if (isOrgAdmin()) {
+            <div class="form-group">
+              <label for="project-manager">
+                Project Manager <span class="required">*</span>
+              </label>
+
+              <select
+                id="project-manager"
+                formControlName="manager_id"
+              >
+                <option value="" disabled>
+                  Select a project manager
+                </option>
+
+                @for (manager of managers(); track manager.id) {
+                  <option [value]="manager.id">
+                    {{ manager.full_name }} ({{ manager.email }})
+                  </option>
+                }
+              </select>
+
+              @if (
+                projectForm.controls.manager_id.invalid &&
+                projectForm.controls.manager_id.touched
+              ) {
+                <small class="field-error" role="alert">
+                  Please select an active Project Manager.
+                </small>
+              }
+
+              @if (managers().length === 0) {
+                <small class="field-hint">
+                  No active Project Managers are available.
+                  Add or activate a user with the Project Manager role.
+                </small>
+              }
+            </div>
+          } @else if (isProjectManager()) {
+            <div class="form-group">
+              <label for="project-manager-readonly">
+                Project Manager
+              </label>
+
+              <div
+                id="project-manager-readonly"
+                class="readonly-manager"
+              >
+                {{ selectedManagerName() }}
+              </div>
+            </div>
+          }
+
+          <div class="form-row">
+
+            <!-- Status -->
+            <div class="form-group">
+              <label for="project-status">
+                Status
+              </label>
+
+              <select
+                id="project-status"
+                formControlName="status"
+              >
+                @for (status of statusOptions; track status) {
+                  <option [value]="status">
+                    {{ status.replace('_', ' ') }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <!-- Priority -->
+            <div class="form-group">
+              <label for="project-priority">
+                Priority
+              </label>
+
+              <select
+                id="project-priority"
+                formControlName="priority"
+              >
+                @for (priority of priorityOptions; track priority) {
+                  <option [value]="priority">
+                    {{ priority }}
+                  </option>
+                }
+              </select>
+            </div>
+
+          </div>
+
+          <div class="form-row">
+
+            <!-- Start date -->
+            <div class="form-group">
+              <label for="project-start-date">
+                Start Date
+              </label>
+
+              <input
+                id="project-start-date"
+                type="date"
+                formControlName="start_date"
+              />
+            </div>
+
+            <!-- End date -->
+            <div class="form-group">
+              <label for="project-end-date">
+                Due Date
+              </label>
+
+              <input
+                id="project-end-date"
+                type="date"
+                formControlName="end_date"
+              />
+
+              @if (
+                projectForm.hasError('dateRange') &&
+                (
+                  projectForm.controls.start_date.touched ||
+                  projectForm.controls.end_date.touched
+                )
+              ) {
+                <small class="field-error" role="alert">
+                  End date cannot be before start date.
+                </small>
+              }
+            </div>
+
+          </div>
+
+          <!-- Modal actions -->
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="saving()"
+              (click)="closeFormModal()"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                Saving...
+              } @else {
+                {{ editingProjectId() ? 'Save Changes' : 'Create Project' }}
+              }
+            </button>
+          </div>
+
+        </form>
+      </section>
+    </div>
+  }
+
+  <!-- Delete confirmation modal -->
+  @if (deleteTarget(); as project) {
+    <div
+      class="modal-backdrop"
+      (click)="cancelDelete()"
+    >
+      <section
+        class="confirm-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-title"
+        (click)="$event.stopPropagation()"
+      >
+
+        <div class="confirm-icon">!</div>
+
+        <h2 id="delete-title">Delete Project?</h2>
+
+        <p>
+          Are you sure you want to delete
+          <strong>{{ project.name }}</strong>?
+        </p>
+
+        <p class="warning-text">
+          Projects containing tasks or members cannot be deleted.
+          This action cannot be undone.
+        </p>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="deleting()"
+            (click)="cancelDelete()"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-danger"
+            [disabled]="deleting()"
+            (click)="confirmDelete()"
+          >
+            {{ deleting() ? 'Deleting...' : 'Delete Project' }}
+          </button>
+        </div>
+
+      </section>
+    </div>
+  }
+
+</div>

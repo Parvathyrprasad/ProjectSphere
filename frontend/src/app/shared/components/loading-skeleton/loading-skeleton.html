@@ -1,0 +1,21 @@
+<div
+  class="skeleton-container"
+  role="status"
+  aria-label="Loading content"
+  aria-busy="true"
+>
+  <span class="visually-hidden">Loading...</span>
+
+  @for (row of skeletonRows; track row) {
+    <div class="skeleton-row">
+      <div class="skeleton-block skeleton-avatar"></div>
+
+      <div class="skeleton-content">
+        <div class="skeleton-block skeleton-title"></div>
+        <div class="skeleton-block skeleton-description"></div>
+      </div>
+
+      <div class="skeleton-block skeleton-action"></div>
+    </div>
+  }
+</div>

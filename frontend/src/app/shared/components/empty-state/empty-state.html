@@ -1,0 +1,19 @@
+<section class="empty-state" role="status">
+  <div class="empty-icon" aria-hidden="true">
+    {{ icon }}
+  </div>
+
+  <h3 class="empty-title">{{ title }}</h3>
+
+  <p class="empty-message">{{ message }}</p>
+
+  @if (actionLabel) {
+    <button
+      type="button"
+      class="empty-action"
+      (click)="onActionClick()"
+    >
+      {{ actionLabel }}
+    </button>
+  }
+</section>

@@ -1,0 +1,259 @@
+
+<div class="notifications-page">
+
+  <!-- Page header -->
+  <header class="page-header">
+    <div>
+      <p class="page-eyebrow">WORKSPACE</p>
+      <h1>Notifications</h1>
+      <p class="page-description">
+        Stay updated on task assignments and workspace activity.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="refresh()"
+      [disabled]="loading()"
+    >
+      ↻ Refresh
+    </button>
+  </header>
+
+  <!-- Feedback messages -->
+  @if (successMessage()) {
+    <div class="alert alert-success" role="status">
+      {{ successMessage() }}
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss success message"
+        (click)="successMessage.set('')"
+      >×</button>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMessage() }}
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss error message"
+        (click)="errorMessage.set('')"
+      >×</button>
+    </div>
+  }
+
+  <!-- Summary -->
+  <section class="summary-card">
+    <div class="summary-icon">N</div>
+    <div>
+      <span class="summary-label">Unread Notifications</span>
+      <strong class="summary-value">{{ unreadCount() }}</strong>
+    </div>
+  </section>
+
+  <!-- Notification list -->
+  <section class="notifications-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>Your Notifications</h2>
+        <p>Review updates and manage your notifications.</p>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="markAllAsRead()"
+        [disabled]="unreadCount() === 0 || markingAll()"
+      >
+        {{ markingAll() ? 'Updating...' : 'Mark All as Read' }}
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-tabs" aria-label="Notification filters">
+
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="filter() === 'all'"
+        [attr.aria-pressed]="filter() === 'all'"
+        (click)="setFilter('all')"
+      >
+        All
+      </button>
+
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="filter() === 'unread'"
+        [attr.aria-pressed]="filter() === 'unread'"
+        (click)="setFilter('unread')"
+      >
+        Unread
+        @if (unreadCount() > 0) {
+          <span class="tab-count">{{ unreadCount() }}</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="filter() === 'read'"
+        [attr.aria-pressed]="filter() === 'read'"
+        (click)="setFilter('read')"
+      >
+        Read
+      </button>
+
+    </div>
+
+    <!-- Loading state -->
+    @if (loading()) {
+      <div class="loading-state" role="status">
+        <span class="spinner"></span>
+        <p>Loading notifications...</p>
+      </div>
+    }
+
+    <!-- Notifications -->
+    @if (!loading() && notifications().length > 0) {
+      <div class="notification-list">
+
+        @for (notification of notifications(); track notification.id) {
+          <article
+            class="notification-item"
+            [class.unread]="!notification.is_read"
+          >
+
+            <div class="notification-icon">
+              N
+            </div>
+
+            <div class="notification-content">
+
+              <div class="notification-heading">
+                <h3>{{ notification.title }}</h3>
+
+                @if (!notification.is_read) {
+                  <span class="unread-badge">New</span>
+                }
+              </div>
+
+              <p>{{ notification.message }}</p>
+
+              <time [attr.datetime]="notification.created_at">
+                {{ notification.created_at | date:'medium' }}
+              </time>
+
+            </div>
+
+            <div class="notification-actions">
+
+              @if (!notification.is_read) {
+                <button
+                  type="button"
+                  class="action-button mark-read-button"
+                  [disabled]="markingId() === notification.id"
+                  (click)="markAsRead(notification)"
+                >
+                  {{
+                    markingId() === notification.id
+                      ? 'Updating...'
+                      : 'Mark as read'
+                  }}
+                </button>
+              } @else {
+                <span class="read-label">
+                  <span aria-hidden="true">✓</span>
+                  Read
+                </span>
+              }
+
+            </div>
+
+          </article>
+        }
+
+      </div>
+    }
+
+    <!-- Empty state -->
+    @if (!loading() && notifications().length === 0 && !errorMessage()) {
+      <div class="empty-state">
+        <div class="empty-icon">N</div>
+
+        <h3>
+          @switch (filter()) {
+            @case ('unread') {
+              No unread notifications
+            }
+            @case ('read') {
+              No read notifications
+            }
+            @default {
+              No notifications yet
+            }
+          }
+        </h3>
+
+        <p>
+          @switch (filter()) {
+            @case ('unread') {
+              You're all caught up.
+            }
+            @case ('read') {
+              Notifications you have read will appear here.
+            }
+            @default {
+              Workspace updates and task notifications will appear here.
+            }
+          }
+        </p>
+      </div>
+    }
+
+    <!-- Pagination -->
+    @if (!loading() && total() > 0) {
+      <footer class="pagination">
+
+        <span class="pagination-info">
+          Showing {{ startRecord() }}–{{ endRecord() }}
+          of {{ total() }} notifications
+        </span>
+
+        <div class="pagination-controls">
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() <= 1"
+            (click)="changePage(page() - 1)"
+          >
+            Previous
+          </button>
+
+          <span class="page-indicator">
+            Page {{ page() }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() >= totalPages()"
+            (click)="changePage(page() + 1)"
+          >
+            Next
+          </button>
+
+        </div>
+
+      </footer>
+    }
+
+  </section>
+</div>

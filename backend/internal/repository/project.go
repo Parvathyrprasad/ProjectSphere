@@ -85,6 +85,7 @@ func NewProjectRepository(client *ent.Client) *ProjectRepository {
 }
 
 // List retrieves projects belonging to a specific tenant.
+// Manager details are eager-loaded for the API response.
 func (r *ProjectRepository) List(
 	ctx context.Context,
 	tenantID uuid.UUID,
@@ -152,8 +153,10 @@ func (r *ProjectRepository) List(
 		orderOption = sql.OrderAsc()
 	}
 
+	// Eager-load the manager relationship.
 	query := r.client.Project.Query().
-		Where(conditions...)
+		Where(conditions...).
+		WithManager()
 
 	switch params.SortBy {
 	case "name":
@@ -179,6 +182,7 @@ func (r *ProjectRepository) List(
 }
 
 // GetByID retrieves a project only if it belongs to the specified tenant.
+// Manager details are eager-loaded for the API response.
 func (r *ProjectRepository) GetByID(
 	ctx context.Context,
 	tenantID uuid.UUID,
@@ -202,6 +206,7 @@ func (r *ProjectRepository) GetByID(
 			project.ID(projectID),
 			project.TenantIDEQ(tenantID),
 		).
+		WithManager().
 		Only(ctx)
 
 	if err != nil {
@@ -725,7 +730,7 @@ func validateProjectFields(
 
 	if len(description) > 5000 {
 		return fmt.Errorf(
-			"project description cannot exceed 5000 characters",
+			"description cannot exceed 5000 characters",
 		)
 	}
 

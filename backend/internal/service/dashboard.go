@@ -71,3 +71,40 @@ func (s *DashboardService) TenantDashboard(
 
 	return stats, nil
 }
+
+// ProjectManagerDashboard retrieves statistics for projects
+// managed by one user within their organization.
+func (s *DashboardService) ProjectManagerDashboard(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	managerID uuid.UUID,
+) (*repository.ProjectManagerDashboardStats, error) {
+
+	if s.repository == nil {
+		return nil, fmt.Errorf(
+			"dashboard repository is not configured",
+		)
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if managerID == uuid.Nil {
+		return nil, fmt.Errorf("valid manager ID is required")
+	}
+
+	stats, err := s.repository.ProjectManager(
+		ctx,
+		tenantID,
+		managerID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"retrieving Project Manager dashboard: %w",
+			err,
+		)
+	}
+
+	return stats, nil
+}

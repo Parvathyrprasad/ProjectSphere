@@ -1,0 +1,229 @@
+
+<div class="dashboard-page">
+
+  <div class="page-heading">
+    <div>
+      @if (isProjectManager()) {
+        <p class="eyebrow">PROJECT OVERVIEW</p>
+        <h1>My Workspace Dashboard</h1>
+        <p class="page-description">
+          Track your assigned projects and their task progress.
+        </p>
+      } @else {
+        <p class="eyebrow">ORGANIZATION OVERVIEW</p>
+        <h1>Workspace Dashboard</h1>
+        <p class="page-description">
+          Your organization's projects, people and task progress.
+        </p>
+      }
+    </div>
+
+    <button
+      class="refresh-button"
+      type="button"
+      (click)="loadDashboard()"
+      [disabled]="loading()"
+    >
+      ↻ Refresh
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="metrics-grid">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="metric-card skeleton-card">
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line value"></div>
+          <div class="skeleton-line medium"></div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <section class="error-state" role="alert">
+      <div class="error-icon">!</div>
+      <div>
+        <h3>Dashboard unavailable</h3>
+        <p>{{ errorMessage() }}</p>
+        <button
+          class="refresh-button"
+          type="button"
+          (click)="loadDashboard()"
+        >
+          Try again
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (!loading() && !errorMessage() && dashboard(); as stats) {
+
+    <section class="metrics-grid">
+
+      @if (isOrgAdmin()) {
+        <article class="metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Total Users</span>
+            <span class="metric-icon blue">U</span>
+          </div>
+          <div class="metric-value">{{ stats.total_users }}</div>
+          <p class="metric-footer">
+            <span class="positive">{{ stats.active_users }} active</span>
+            users
+          </p>
+        </article>
+      }
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Projects</span>
+          <span class="metric-icon green">P</span>
+        </div>
+        <div class="metric-value">{{ stats.total_projects }}</div>
+        <p class="metric-footer">
+          <span class="positive">{{ stats.active_projects }} active</span>
+          projects
+        </p>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Tasks</span>
+          <span class="metric-icon orange">T</span>
+        </div>
+        <div class="metric-value">{{ stats.total_tasks }}</div>
+        <p class="metric-footer">
+          @if (isProjectManager()) {
+            Across your assigned projects
+          } @else {
+            Across your organization
+          }
+        </p>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Overdue Tasks</span>
+          <span class="metric-icon red">!</span>
+        </div>
+        <div class="metric-value">{{ stats.overdue_tasks }}</div>
+        <p class="metric-footer">Tasks requiring attention</p>
+      </article>
+
+    </section>
+
+    <section class="section-heading">
+      <div>
+        <h2>Task progress</h2>
+        <p>
+          @if (isProjectManager()) {
+            Task distribution across your assigned projects.
+          } @else {
+            Current distribution of tasks by status.
+          }
+        </p>
+      </div>
+
+      <span class="total-label">
+        {{ stats.total_tasks }} tasks
+      </span>
+    </section>
+
+    <section class="content-grid">
+
+      <article class="status-card">
+        <div class="card-heading">
+          <div>
+            <h3>Task status breakdown</h3>
+            <p>
+              @if (isProjectManager()) {
+                Your assigned project tasks
+              } @else {
+                Organization-wide task distribution
+              }
+            </p>
+          </div>
+        </div>
+
+        @if (stats.total_tasks > 0) {
+          <div class="status-list">
+            @for (status of taskStatuses(); track status.label) {
+              <div class="status-item">
+                <div class="status-heading">
+                  <span>
+                    <i
+                      class="status-dot"
+                      [class]="status.className"
+                    ></i>
+                    {{ status.label }}
+                  </span>
+                  <strong>{{ status.value }}</strong>
+                </div>
+
+                <div class="progress-track">
+                  <div
+                    class="progress-fill"
+                    [class]="status.className"
+                    [style.width.%]="taskPercentage(status.value)"
+                  ></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="empty-state">
+            <h3>No tasks yet</h3>
+            <p>
+              Task statistics will appear when tasks are created.
+            </p>
+          </div>
+        }
+      </article>
+
+      <article class="summary-card">
+        <h3>
+          @if (isProjectManager()) {
+            Project summary
+          } @else {
+            Organization summary
+          }
+        </h3>
+
+        <p>
+          @if (isProjectManager()) {
+            Overview of your managed projects.
+          } @else {
+            Current workspace statistics.
+          }
+        </p>
+
+        @if (isOrgAdmin()) {
+          <div class="summary-row">
+            <span>Active users</span>
+            <strong>{{ stats.active_users }}</strong>
+          </div>
+        }
+
+        <div class="summary-row">
+          <span>Active projects</span>
+          <strong>{{ stats.active_projects }}</strong>
+        </div>
+
+        <div class="summary-row">
+          <span>Completed tasks</span>
+          <strong>{{ stats.done_tasks }}</strong>
+        </div>
+
+        <div class="summary-row">
+          <span>Overdue tasks</span>
+          <strong class="overdue-value">
+            {{ stats.overdue_tasks }}
+          </strong>
+        </div>
+      </article>
+
+    </section>
+  }
+
+</div>

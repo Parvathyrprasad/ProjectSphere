@@ -1,0 +1,333 @@
+<div class="settings-page">
+
+  <!-- Page heading -->
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">SUPER ADMINISTRATION</span>
+      <h1>Platform Settings</h1>
+      <p>
+        Manage your platform configuration and organization access.
+      </p>
+    </div>
+
+    <div class="heading-icon" aria-hidden="true">
+      ⚙
+    </div>
+  </header>
+
+  <!-- Error message -->
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span class="alert-icon">!</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Success message -->
+  @if (successMessage()) {
+    <div class="alert alert-success" role="status">
+      <span class="alert-icon">✓</span>
+      <span>{{ successMessage() }}</span>
+    </div>
+  }
+
+  <!-- Loading -->
+  @if (loading()) {
+    <section class="loading-card" aria-live="polite">
+      <div class="spinner"></div>
+      <p>Loading platform settings...</p>
+    </section>
+  } @else if (settings()) {
+
+    <form [formGroup]="form" (ngSubmit)="saveSettings()">
+
+      <div class="settings-layout">
+
+        <!-- General settings -->
+        <section class="settings-card">
+
+          <div class="card-heading">
+            <div class="section-icon">G</div>
+
+            <div>
+              <h2>General Settings</h2>
+              <p>Configure basic platform information.</p>
+            </div>
+          </div>
+
+          <div class="form-content">
+
+            <!-- Platform name -->
+            <div class="form-field">
+              <label for="platform_name">
+                Platform Name
+                <span class="required">*</span>
+              </label>
+
+              <input
+                id="platform_name"
+                type="text"
+                formControlName="platform_name"
+                placeholder="Enter platform name"
+                maxlength="120"
+                [attr.aria-invalid]="
+                  form.controls.platform_name.invalid &&
+                  form.controls.platform_name.touched
+                "
+              />
+
+              @if (
+                form.controls.platform_name.touched &&
+                form.controls.platform_name.hasError('required')
+              ) {
+                <small class="field-error">
+                  Platform name is required.
+                </small>
+              }
+
+              @if (
+                form.controls.platform_name.touched &&
+                form.controls.platform_name.hasError('maxlength')
+              ) {
+                <small class="field-error">
+                  Maximum 120 characters allowed.
+                </small>
+              }
+            </div>
+
+            <!-- Support email -->
+            <div class="form-field">
+              <label for="support_email">
+                Support Email
+              </label>
+
+              <input
+                id="support_email"
+                type="email"
+                formControlName="support_email"
+                placeholder="support@example.com"
+                maxlength="255"
+                [attr.aria-invalid]="
+                  form.controls.support_email.invalid &&
+                  form.controls.support_email.touched
+                "
+              />
+
+              @if (
+                form.controls.support_email.touched &&
+                form.controls.support_email.hasError('email')
+              ) {
+                <small class="field-error">
+                  Enter a valid email address.
+                </small>
+              }
+            </div>
+
+            <!-- Default timezone -->
+            <div class="form-field">
+              <label for="default_timezone">
+                Default Timezone
+                <span class="required">*</span>
+              </label>
+
+              <input
+                id="default_timezone"
+                type="text"
+                formControlName="default_timezone"
+                list="timezone-options"
+                placeholder="Select or enter a timezone"
+                [attr.aria-invalid]="
+                  form.controls.default_timezone.invalid &&
+                  form.controls.default_timezone.touched
+                "
+              />
+
+              <datalist id="timezone-options">
+                <option value="Asia/Kolkata"></option>
+                <option value="UTC"></option>
+                <option value="Asia/Dubai"></option>
+                <option value="Asia/Singapore"></option>
+                <option value="Europe/London"></option>
+                <option value="Europe/Paris"></option>
+                <option value="America/New_York"></option>
+                <option value="America/Los_Angeles"></option>
+                <option value="Australia/Sydney"></option>
+              </datalist>
+
+              <small class="field-hint">
+                Use an IANA timezone, for example Asia/Kolkata.
+              </small>
+
+              @if (
+                form.controls.default_timezone.touched &&
+                form.controls.default_timezone.hasError('required')
+              ) {
+                <small class="field-error">
+                  Default timezone is required.
+                </small>
+              }
+            </div>
+
+          </div>
+        </section>
+
+        <!-- Platform controls -->
+        <section class="settings-card">
+
+          <div class="card-heading">
+            <div class="section-icon">C</div>
+
+            <div>
+              <h2>Platform Controls</h2>
+              <p>Manage platform availability and organization access.</p>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+
+            <!-- Maintenance mode -->
+            <div class="toggle-row">
+
+              <div class="toggle-description">
+                <h3>Maintenance Mode</h3>
+                <p>
+                  Enable this setting to indicate that the platform
+                  is under maintenance.
+                </p>
+
+                @if (form.controls.maintenance_mode.value) {
+                  <span class="status-warning">
+                    Maintenance mode enabled
+                  </span>
+                } @else {
+                  <span class="status-active">
+                    Platform maintenance mode disabled
+                  </span>
+                }
+              </div>
+
+              <label class="switch" for="maintenance_mode">
+                <input
+                  id="maintenance_mode"
+                  type="checkbox"
+                  role="switch"
+                  formControlName="maintenance_mode"
+                />
+                <span class="switch-track"></span>
+              </label>
+
+            </div>
+
+            <div class="toggle-divider"></div>
+
+            <!-- Organization registration -->
+            <div class="toggle-row">
+
+              <div class="toggle-description">
+                <h3>Allow New Organizations</h3>
+                <p>
+                  Control whether new organizations can be registered
+                  on the platform.
+                </p>
+
+                @if (form.controls.allow_new_organizations.value) {
+                  <span class="status-active">
+                    New organization registration enabled
+                  </span>
+                } @else {
+                  <span class="status-warning">
+                    New organization registration disabled
+                  </span>
+                }
+              </div>
+
+              <label
+                class="switch"
+                for="allow_new_organizations"
+              >
+                <input
+                  id="allow_new_organizations"
+                  type="checkbox"
+                  role="switch"
+                  formControlName="allow_new_organizations"
+                />
+                <span class="switch-track"></span>
+              </label>
+
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Save section -->
+      <section class="save-section">
+
+        <div class="save-information">
+          @if (settings()?.updated_at) {
+            <span>
+              Last updated:
+              {{ settings()?.updated_at | date: 'medium' }}
+            </span>
+          }
+
+          @if (form.dirty) {
+            <span class="unsaved-text">
+              You have unsaved changes.
+            </span>
+          }
+        </div>
+
+        <div class="save-actions">
+
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="loadSettings()"
+            [disabled]="loading() || saving()"
+          >
+            Reload
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="
+              saving() ||
+              loading() ||
+              form.invalid ||
+              form.pristine
+            "
+          >
+            @if (saving()) {
+              Saving...
+            } @else {
+              Save Changes
+            }
+          </button>
+
+        </div>
+
+      </section>
+
+    </form>
+
+  } @else {
+
+    <section class="empty-state">
+      <h2>Settings unavailable</h2>
+      <p>We couldn't retrieve the platform settings.</p>
+
+      <button
+        type="button"
+        class="primary-button"
+        (click)="loadSettings()"
+      >
+        Try Again
+      </button>
+    </section>
+
+  }
+
+</div>

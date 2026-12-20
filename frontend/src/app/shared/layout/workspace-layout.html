@@ -1,0 +1,221 @@
+<div class="workspace">
+
+  <!-- Mobile sidebar overlay -->
+  @if (sidebarOpen()) {
+    <button
+      class="sidebar-overlay"
+      type="button"
+      aria-label="Close navigation"
+      (click)="closeSidebar()"
+    ></button>
+  }
+
+  <!-- Sidebar -->
+  <aside
+    class="sidebar"
+    [class.sidebar-open]="sidebarOpen()"
+  >
+
+    <!-- Brand -->
+    <div class="sidebar-brand">
+      <span class="brand-mark">PS</span>
+      <span class="brand-name">ProjectSphere</span>
+    </div>
+
+    <div class="workspace-label">WORKSPACE</div>
+
+    <!-- Navigation -->
+    <nav class="sidebar-nav" aria-label="Main navigation">
+
+      <!-- Dashboard: all authenticated users -->
+      <a
+        class="nav-link"
+        [routerLink]="dashboardLink()"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeSidebar()"
+      >
+        <span class="nav-icon">D</span>
+        <span>Dashboard</span>
+      </a>
+
+      <!-- Projects: all organization users -->
+      @if (!isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/app/projects"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">P</span>
+          <span>Projects</span>
+        </a>
+      }
+
+      <!-- Tasks: all organization users -->
+      @if (!isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/app/tasks"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">T</span>
+          <span>Tasks</span>
+        </a>
+      }
+
+      <!-- Notifications: all organization users -->
+      @if (!isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/app/notifications"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">N</span>
+          <span>Notifications</span>
+        </a>
+      }
+
+      <!-- Organizations: Super Admin only -->
+      @if (isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/admin/tenants"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">O</span>
+          <span>Organizations</span>
+        </a>
+      }
+
+      <!-- Activity Logs: Super Admin only -->
+      @if (isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/admin/activity-logs"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">A</span>
+          <span>Activity Logs</span>
+        </a>
+      }
+
+      <!-- Platform Settings: Super Admin only -->
+      @if (isSuperAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/admin/platform-settings"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">S</span>
+          <span>Platform Settings</span>
+        </a>
+      }
+
+      <!-- Tenant Audit Logs: Organization Admin only -->
+      @if (isOrgAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/app/audit-logs"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">A</span>
+          <span>Audit Logs</span>
+        </a>
+      }
+
+      <!-- User Management: Organization Admin only -->
+      @if (isOrgAdmin()) {
+        <a
+          class="nav-link"
+          routerLink="/app/users"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon">U</span>
+          <span>Users</span>
+        </a>
+      }
+
+    </nav>
+
+    <!-- User profile -->
+    <div class="sidebar-bottom">
+      <div class="sidebar-profile">
+
+        <div class="avatar">
+          {{ userInitials() }}
+        </div>
+
+        <div class="profile-details">
+          <strong>{{ user()?.full_name }}</strong>
+          <span>{{ user()?.role?.replace('_', ' ') }}</span>
+        </div>
+
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Main content -->
+  <main class="main-area">
+
+    <!-- Top navigation -->
+    <header class="topbar">
+
+      <button
+        class="menu-button"
+        type="button"
+        aria-label="Toggle navigation"
+        [attr.aria-expanded]="sidebarOpen()"
+        (click)="toggleSidebar()"
+      >
+        ☰
+      </button>
+
+      <div class="topbar-context">
+        <span class="context-title">ProjectSphere</span>
+        <span class="context-divider">/</span>
+        <span class="context-current">Workspace</span>
+      </div>
+
+      <div class="topbar-right">
+
+        <span class="workspace-name">
+          {{ workspaceName() }}
+        </span>
+
+        <button
+          type="button"
+          class="logout-button"
+          (click)="logout()"
+        >
+          Sign out
+        </button>
+
+      </div>
+
+    </header>
+
+    <!-- Routed page content -->
+    <section class="page-content">
+      <router-outlet />
+    </section>
+
+  </main>
+
+</div>

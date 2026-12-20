@@ -1,0 +1,243 @@
+
+<section class="data-table">
+
+  <!-- Search and filter toolbar -->
+  <div class="table-toolbar">
+
+    <div class="search-control">
+      <label class="sr-only" for="table-search">
+        Search records
+      </label>
+
+      <span class="search-icon" aria-hidden="true">⌕</span>
+
+      <input
+        id="table-search"
+        type="search"
+        [placeholder]="searchPlaceholder()"
+        [value]="searchTerm()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    @if (filterableColumns().length > 0) {
+      <div class="filter-controls">
+
+        <label class="sr-only" for="filter-column">
+          Select filter column
+        </label>
+
+        <select
+          id="filter-column"
+          [value]="filterColumn()"
+          (change)="onFilterColumnChange($event)"
+        >
+          <option value="all">All filterable fields</option>
+
+          @for (column of filterableColumns(); track column.key) {
+            <option [value]="column.key">
+              {{ column.label }}
+            </option>
+          }
+        </select>
+
+        <label class="sr-only" for="filter-value">
+          Filter value
+        </label>
+
+        <input
+          id="filter-value"
+          type="search"
+          placeholder="Filter value"
+          [value]="filterValue()"
+          (input)="onFilterValueChange($event)"
+        />
+
+        <button
+          class="clear-button"
+          type="button"
+          [disabled]="!hasActiveFilters()"
+          (click)="clearFilters()"
+        >
+          Clear
+        </button>
+
+      </div>
+    }
+
+  </div>
+
+  <!-- Data table -->
+  <div class="table-scroll">
+
+    <table>
+
+      <thead>
+        <tr>
+
+          @for (column of columns(); track column.key) {
+            <th
+              [class.text-center]="column.align === 'center'"
+              [class.text-right]="column.align === 'right'"
+              [attr.aria-sort]="
+                sortKey() === column.key
+                  ? (sortDirection() === 'asc'
+                      ? 'ascending'
+                      : 'descending')
+                  : 'none'
+              "
+            >
+
+              @if (column.sortable !== false) {
+                <button
+                  class="sort-button"
+                  type="button"
+                  (click)="toggleSort(column)"
+                  [attr.aria-label]="'Sort by ' + column.label"
+                >
+                  {{ column.label }}
+
+                  @if (sortKey() === column.key) {
+                    <span aria-hidden="true">
+                      {{ sortDirection() === 'asc' ? '↑' : '↓' }}
+                    </span>
+                  } @else {
+                    <span class="sort-hint" aria-hidden="true">
+                      ↕
+                    </span>
+                  }
+                </button>
+              } @else {
+                {{ column.label }}
+              }
+
+            </th>
+          }
+
+          @if (actions().length > 0) {
+            <th class="action-heading">Actions</th>
+          }
+
+        </tr>
+      </thead>
+
+      <tbody>
+
+        @if (pagedRows().length > 0) {
+
+          @for (row of pagedRows(); track $index) {
+
+            <tr>
+
+              @for (column of columns(); track column.key) {
+                <td
+                  [class.text-center]="column.align === 'center'"
+                  [class.text-right]="column.align === 'right'"
+                >
+                  {{ displayValue(row, column) }}
+                </td>
+              }
+
+              @if (actions().length > 0) {
+                <td class="row-actions">
+
+                  @for (action of actions(); track action.id) {
+                    <button
+                      type="button"
+                      [attr.class]="'row-action ' + actionClass(action, row)"
+                      [disabled]="isActionDisabled(action, row)"
+                      (click)="triggerRowAction(action, row)"
+                    >
+                      {{ actionLabel(action, row) }}
+                    </button>
+                  }
+
+                </td>
+              }
+
+            </tr>
+
+          }
+
+        } @else {
+
+          <tr>
+            <td
+              class="empty-cell"
+              [attr.colspan]="
+                columns().length + (actions().length > 0 ? 1 : 0)
+              "
+            >
+
+              <div class="empty-content">
+                <span class="empty-icon" aria-hidden="true">◇</span>
+                <p>{{ emptyMessage() }}</p>
+              </div>
+
+            </td>
+          </tr>
+
+        }
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+  <!-- Pagination -->
+  <footer class="table-footer">
+
+    <div class="table-summary" aria-live="polite">
+      Showing
+      <strong>{{ rangeStart() }}–{{ rangeEnd() }}</strong>
+      of
+      <strong>{{ totalItems() }}</strong>
+      records
+    </div>
+
+    <div class="pagination-controls">
+
+      <label for="page-size">Rows per page</label>
+
+      <select
+        id="page-size"
+        [value]="effectivePageSize()"
+        (change)="onPageSizeChange($event)"
+      >
+        @for (size of pageSizeOptions; track size) {
+          <option [value]="size">
+            {{ size }}
+          </option>
+        }
+      </select>
+
+      <button
+        type="button"
+        class="page-button"
+        aria-label="Previous page"
+        [disabled]="effectivePage() <= 1"
+        (click)="previousPage()"
+      >
+        Previous
+      </button>
+
+      <span class="page-indicator" aria-live="polite">
+        {{ effectivePage() }} / {{ totalPages() }}
+      </span>
+
+      <button
+        type="button"
+        class="page-button"
+        aria-label="Next page"
+        [disabled]="effectivePage() >= totalPages()"
+        (click)="nextPage()"
+      >
+        Next
+      </button>
+
+    </div>
+
+  </footer>
+
+</section>

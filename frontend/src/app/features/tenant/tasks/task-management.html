@@ -1,0 +1,562 @@
+<div class="tasks-page">
+
+  <!-- Page header -->
+  <header class="page-header">
+    <div>
+      <p class="page-eyebrow">WORKSPACE</p>
+      <h1>Tasks</h1>
+      <p class="page-description">
+        Organize, assign and track your team's work.
+      </p>
+    </div>
+
+    @if (canManageTasks()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="openCreateModal()"
+      >
+        + Create Task
+      </button>
+    }
+  </header>
+
+  <!-- Reusable Toast Notifications -->
+  @if (successMessage()) {
+    <app-toast-notification
+      [message]="successMessage()"
+      type="success"
+      (dismissed)="successMessage.set('')"
+    />
+  }
+
+  @if (errorMessage() && !showFormModal()) {
+    <app-toast-notification
+      [message]="errorMessage()"
+      type="error"
+      (dismissed)="errorMessage.set('')"
+    />
+  }
+
+  <!-- Summary -->
+  <section class="summary-card" aria-label="Task summary">
+    <div class="summary-icon">T</div>
+    <div>
+      <span class="summary-label">Total Tasks</span>
+      <strong class="summary-value">{{ total() }}</strong>
+    </div>
+  </section>
+
+  <!-- Task overview -->
+  <section class="tasks-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>Task Overview</h2>
+        <p>View and manage tasks in your organization.</p>
+      </div>
+    </div>
+
+    <!-- Task views -->
+    <div class="view-tabs" aria-label="Task views">
+      <button
+        type="button"
+        class="view-tab"
+        [class.active]="!myTasksOnly()"
+        [attr.aria-pressed]="!myTasksOnly()"
+        (click)="setTaskView(false)"
+      >
+        All Tasks
+      </button>
+
+      <button
+        type="button"
+        class="view-tab"
+        [class.active]="myTasksOnly()"
+        [attr.aria-pressed]="myTasksOnly()"
+        (click)="setTaskView(true)"
+      >
+        My Tasks
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-toolbar">
+
+      <label class="search-field">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <span class="visually-hidden">Search tasks</span>
+        <input
+          type="search"
+          placeholder="Search task title or description..."
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="onFiltersChanged()"
+        />
+      </label>
+
+      <select
+        aria-label="Filter by project"
+        [(ngModel)]="projectFilter"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="">All Projects</option>
+
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">
+            {{ project.name }}
+          </option>
+        }
+      </select>
+
+      <select
+        aria-label="Filter by status"
+        [(ngModel)]="statusFilter"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="">All Statuses</option>
+
+        @for (status of statusOptions; track status) {
+          <option [value]="status">
+            {{ formatStatus(status) }}
+          </option>
+        }
+      </select>
+
+      <select
+        aria-label="Filter by priority"
+        [(ngModel)]="priorityFilter"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="">All Priorities</option>
+
+        @for (priority of priorityOptions; track priority) {
+          <option [value]="priority">
+            {{ priority }}
+          </option>
+        }
+      </select>
+
+      <select
+        aria-label="Sort tasks by"
+        [(ngModel)]="sortBy"
+        (ngModelChange)="onFiltersChanged()"
+      >
+        <option value="created_at">Recently Created</option>
+        <option value="title">Task Title</option>
+      </select>
+
+      <button
+        type="button"
+        class="btn btn-secondary sort-order-button"
+        (click)="sortOrder = sortOrder === 'asc' ? 'desc' : 'asc'; onFiltersChanged()"
+        [attr.aria-label]="sortOrder === 'asc' ? 'Sort descending' : 'Sort ascending'"
+      >
+        {{ sortOrder === 'asc' ? '↑ Ascending' : '↓ Descending' }}
+      </button>
+
+    </div>
+
+    <!-- Reusable Loading Skeleton -->
+    @if (loading()) {
+      <app-loading-skeleton [rows]="5" />
+    }
+
+    <!-- Task table -->
+    @if (!loading() && tasks().length > 0) {
+      <div class="table-wrapper">
+        <table class="tasks-table">
+
+          <thead>
+            <tr>
+              <th scope="col">TASK</th>
+              <th scope="col">PROJECT</th>
+              <th scope="col">ASSIGNEE</th>
+              <th scope="col">STATUS</th>
+              <th scope="col">PRIORITY</th>
+              <th scope="col">DUE DATE</th>
+              <th scope="col">ACTIONS</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (task of tasks(); track task.id) {
+              <tr>
+                <td>
+                  <div class="task-info">
+                    <strong>{{ task.title }}</strong>
+                    <span>
+                      {{ task.description || 'No description provided' }}
+                    </span>
+                  </div>
+                </td>
+
+                <td class="project-name">
+                  {{ projectName(task.project_id) }}
+                </td>
+
+                <td>
+                  {{ assigneeName(task) }}
+                </td>
+
+                <!-- Reusable Status Badge -->
+                <td>
+                  <app-status-badge [status]="task.status" />
+                </td>
+
+                <td>
+                  <span
+                    class="priority-badge"
+                    [class.priority-low]="task.priority === 'LOW'"
+                    [class.priority-medium]="task.priority === 'MEDIUM'"
+                    [class.priority-high]="task.priority === 'HIGH'"
+                  >
+                    {{ task.priority }}
+                  </span>
+                </td>
+
+                <td>
+                  {{
+                    task.due_date
+                      ? (task.due_date | date:'mediumDate')
+                      : '—'
+                  }}
+                </td>
+
+                <td>
+                  <div class="action-buttons">
+
+                    <!-- View: all tenant roles -->
+                    <a
+                      class="action-button view-button"
+                      [routerLink]="['/app/tasks', task.id]"
+                      [attr.aria-label]="'View task ' + task.title"
+                    >
+                      View
+                    </a>
+
+                    <!-- Edit: Org Admin and Project Manager -->
+                    @if (canManageTasks()) {
+                      <button
+                        type="button"
+                        class="action-button edit-button"
+                        (click)="openEditModal(task)"
+                      >
+                        Edit
+                      </button>
+                    }
+
+                    <!-- Delete: permitted management roles -->
+                    @if (canDeleteTasks()) {
+                      <button
+                        type="button"
+                        class="action-button delete-button"
+                        (click)="askDeleteConfirmation(task)"
+                      >
+                        Delete
+                      </button>
+                    }
+
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+
+        </table>
+      </div>
+    }
+
+    <!-- Reusable Empty State -->
+    @if (!loading() && tasks().length === 0 && !errorMessage()) {
+      <app-empty-state
+        title="No tasks found"
+        [message]="
+          myTasksOnly()
+            ? 'No tasks are assigned to you yet.'
+            : 'No tasks match your current filters.'
+        "
+        icon="📋"
+        [actionLabel]="
+          searchTerm || statusFilter || priorityFilter || projectFilter
+            ? 'Clear filters'
+            : ''
+        "
+        (actionClicked)="clearFilters()"
+      />
+    }
+
+    <!-- Pagination -->
+    @if (!loading() && total() > 0) {
+      <footer class="pagination">
+
+        <span class="pagination-info">
+          Showing {{ startRecord() }}–{{ endRecord() }}
+          of {{ total() }} tasks
+        </span>
+
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() <= 1"
+            (click)="changePage(page() - 1)"
+          >
+            Previous
+          </button>
+
+          <span class="page-indicator">
+            Page {{ page() }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() >= totalPages()"
+            (click)="changePage(page() + 1)"
+          >
+            Next
+          </button>
+        </div>
+
+      </footer>
+    }
+
+  </section>
+</div>
+
+<!-- Create / Edit Task Modal -->
+@if (showFormModal()) {
+  <div class="modal-backdrop">
+
+    <section
+      class="task-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="task-modal-title"
+    >
+
+      <header class="modal-header">
+        <div>
+          <p class="modal-eyebrow">TASK MANAGEMENT</p>
+
+          <h2 id="task-modal-title">
+            {{ editingTaskId() ? 'Edit Task' : 'Create Task' }}
+          </h2>
+
+          <p>Enter the task details below.</p>
+        </div>
+
+        <button
+          type="button"
+          class="modal-close"
+          aria-label="Close task form"
+          [disabled]="saving()"
+          (click)="closeFormModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <form
+        [formGroup]="taskForm"
+        (ngSubmit)="submitTask()"
+        class="task-form"
+      >
+
+        <!-- Form validation and submission errors -->
+        @if (errorMessage()) {
+          <div class="alert alert-error modal-error" role="alert">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <div class="form-group">
+          <label for="task-title">
+            Task title <span class="required">*</span>
+          </label>
+
+          <input
+            id="task-title"
+            type="text"
+            formControlName="title"
+            placeholder="Enter task title"
+            maxlength="200"
+          />
+
+          @if (
+            taskForm.controls.title.touched &&
+            taskForm.controls.title.invalid
+          ) {
+            <span class="field-error">
+              Enter a task title (maximum 200 characters).
+            </span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="task-description">Description</label>
+
+          <textarea
+            id="task-description"
+            rows="3"
+            formControlName="description"
+            placeholder="Describe the task..."
+            maxlength="10000"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="task-project">
+            Project <span class="required">*</span>
+          </label>
+
+          <select
+            id="task-project"
+            formControlName="project_id"
+          >
+            <option value="">Select a project</option>
+
+            @for (project of projects(); track project.id) {
+              <option [value]="project.id">
+                {{ project.name }}
+              </option>
+            }
+          </select>
+
+          @if (
+            taskForm.controls.project_id.touched &&
+            taskForm.controls.project_id.invalid
+          ) {
+            <span class="field-error">
+              Please select a project.
+            </span>
+          }
+
+          @if (editingTaskId()) {
+            <span class="field-hint">
+              The task's project cannot be changed.
+            </span>
+          }
+        </div>
+
+        @if (isOrgAdmin()) {
+          <div class="form-group">
+            <label for="task-assignee">Assign to</label>
+
+            <select
+              id="task-assignee"
+              formControlName="assignee_id"
+            >
+              <option value="">Unassigned</option>
+
+              @for (user of users(); track user.id) {
+                <option [value]="user.id">
+                  {{ user.full_name }}
+                  ({{ user.role.replace('_', ' ') }})
+                </option>
+              }
+            </select>
+
+            <span class="field-hint">
+              The selected user must be a member of this project.
+            </span>
+          </div>
+        } @else if (editingTaskId()) {
+          <div class="form-group">
+            <label>Assignment</label>
+            <p class="field-hint">
+              Existing task assignment will be preserved.
+              Only an Organization Admin can change the assignment here.
+            </p>
+          </div>
+        }
+
+        <div class="form-row">
+
+          <div class="form-group">
+            <label for="task-status">Status</label>
+
+            <select
+              id="task-status"
+              formControlName="status"
+            >
+              @for (status of statusOptions; track status) {
+                <option [value]="status">
+                  {{ formatStatus(status) }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="task-priority">Priority</label>
+
+            <select
+              id="task-priority"
+              formControlName="priority"
+            >
+              @for (priority of priorityOptions; track priority) {
+                <option [value]="priority">
+                  {{ priority }}
+                </option>
+              }
+            </select>
+          </div>
+
+        </div>
+
+        <div class="form-group">
+          <label for="task-due-date">Due date</label>
+
+          <input
+            id="task-due-date"
+            type="date"
+            formControlName="due_date"
+          />
+        </div>
+
+        <footer class="modal-actions">
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="closeFormModal()"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="saving()"
+          >
+            {{
+              saving()
+                ? 'Saving...'
+                : editingTaskId()
+                  ? 'Save Changes'
+                  : 'Create Task'
+            }}
+          </button>
+
+        </footer>
+
+      </form>
+    </section>
+  </div>
+}
+
+<!-- Reusable Delete Confirmation Dialog -->
+@if (deleteTarget(); as task) {
+  <app-confirm-dialog
+    title="Delete task?"
+    [message]="'Are you sure you want to delete ' + task.title + '? Tasks with comments or attachments cannot be deleted.'"
+    confirmText="Delete Task"
+    cancelText="Cancel"
+    [destructive]="true"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

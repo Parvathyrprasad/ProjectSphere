@@ -1,0 +1,327 @@
+
+<div class="task-details-page">
+
+  <!-- Page header -->
+  <header class="page-header">
+    <div>
+      <p class="page-eyebrow">WORKSPACE / TASKS</p>
+      <h1>Task Details</h1>
+      <p class="page-description">
+        View task information, comments and attachments.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="backToTasks()"
+    >
+      ← Back to Tasks
+    </button>
+  </header>
+
+  <!-- Feedback messages -->
+  @if (successMessage()) {
+    <div class="alert alert-success" role="status">
+      {{ successMessage() }}
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss success message"
+        (click)="successMessage.set('')"
+      >×</button>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMessage() }}
+      <button
+        type="button"
+        class="alert-close"
+        aria-label="Dismiss error message"
+        (click)="errorMessage.set('')"
+      >×</button>
+    </div>
+  }
+
+  <!-- Task loading -->
+  @if (loading()) {
+    <div class="loading-state" role="status">
+      <span class="spinner"></span>
+      <p>Loading task details...</p>
+    </div>
+  }
+
+  <!-- Task details -->
+  @if (!loading() && task(); as currentTask) {
+    <section class="details-card">
+      <div class="details-heading">
+        <div>
+          <p class="section-eyebrow">TASK INFORMATION</p>
+          <h2>{{ currentTask.title }}</h2>
+        </div>
+
+        <span
+          class="status-badge"
+          [class.status-todo]="currentTask.status === 'TODO'"
+          [class.status-progress]="currentTask.status === 'IN_PROGRESS'"
+          [class.status-review]="currentTask.status === 'REVIEW'"
+          [class.status-done]="currentTask.status === 'DONE'"
+        >
+          {{ currentTask.status.replace('_', ' ') }}
+        </span>
+      </div>
+
+      <p class="task-description">
+        {{ currentTask.description || 'No description provided.' }}
+      </p>
+
+      <div class="task-metadata">
+        <div class="metadata-item">
+          <span>Priority</span>
+          <strong
+            class="priority-badge"
+            [class.priority-low]="currentTask.priority === 'LOW'"
+            [class.priority-medium]="currentTask.priority === 'MEDIUM'"
+            [class.priority-high]="currentTask.priority === 'HIGH'"
+          >
+            {{ currentTask.priority }}
+          </strong>
+        </div>
+
+        <div class="metadata-item">
+          <span>Due Date</span>
+          <strong>
+            {{ currentTask.due_date
+              ? (currentTask.due_date | date:'mediumDate')
+              : 'Not set'
+            }}
+          </strong>
+        </div>
+
+        <div class="metadata-item">
+          <span>Created</span>
+          <strong>{{ currentTask.created_at | date:'mediumDate' }}</strong>
+        </div>
+
+        <div class="metadata-item">
+          <span>Last Updated</span>
+          <strong>{{ currentTask.updated_at | date:'mediumDate' }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comments -->
+    <section class="activity-card">
+      <div class="section-heading">
+        <div>
+          <p class="section-eyebrow">DISCUSSION</p>
+          <h2>Comments</h2>
+          <p>Share updates and discuss this task with your team.</p>
+        </div>
+
+        <span class="count-badge">{{ comments().length }}</span>
+      </div>
+
+      @if (commentsLoading()) {
+        <div class="loading-inline" role="status">
+          <span class="spinner small-spinner"></span>
+          <span>Loading comments...</span>
+        </div>
+      } @else {
+        @if (comments().length > 0) {
+          <div class="comments-list">
+            @for (comment of comments(); track comment.id) {
+              <article class="comment-item">
+                <div class="comment-avatar">
+                  {{ authorLabel(comment).charAt(0) }}
+                </div>
+
+                <div class="comment-content">
+                  <div class="comment-header">
+                    <strong>{{ authorLabel(comment) }}</strong>
+                    <time [attr.datetime]="comment.created_at">
+                      {{ comment.created_at | date:'medium' }}
+                    </time>
+                  </div>
+
+                  <p>{{ comment.body }}</p>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="empty-state compact-empty">
+            <div class="empty-icon">C</div>
+            <h3>No comments yet</h3>
+            <p>Start the discussion by adding the first comment.</p>
+          </div>
+        }
+      }
+
+      <!-- Add comment form -->
+      <form
+        class="comment-form"
+        [formGroup]="commentForm"
+        (ngSubmit)="submitComment()"
+      >
+        <div class="form-group">
+          <label for="comment-body">Add a comment</label>
+          <textarea
+            id="comment-body"
+            formControlName="body"
+            rows="3"
+            placeholder="Write your comment..."
+          ></textarea>
+
+          @if (
+            commentForm.controls.body.touched &&
+            commentForm.controls.body.invalid
+          ) {
+            <span class="field-error">
+              Please enter a comment.
+            </span>
+          }
+        </div>
+
+        <div class="comment-actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="commentSaving()"
+          >
+            {{ commentSaving() ? 'Posting...' : 'Post Comment' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Attachments -->
+    <section class="activity-card">
+      <div class="section-heading">
+        <div>
+          <p class="section-eyebrow">FILES</p>
+          <h2>Attachments</h2>
+          <p>Upload and access files associated with this task.</p>
+        </div>
+
+        <span class="count-badge">{{ attachments().length }}</span>
+      </div>
+
+      <!-- Upload section -->
+      <div class="upload-section">
+        <div class="upload-description">
+          <strong>Upload a file</strong>
+          <span>
+            PDF, PNG, JPEG, GIF, TXT or CSV. Maximum file size: 10 MB.
+          </span>
+        </div>
+
+        <div class="upload-controls">
+          <input
+            id="task-attachment-input"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.csv"
+            (change)="onFileSelected($event)"
+            [disabled]="uploading()"
+          />
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!selectedFile() || uploading()"
+            (click)="uploadSelectedFile()"
+          >
+            {{ uploading() ? 'Uploading...' : 'Upload File' }}
+          </button>
+        </div>
+
+        @if (selectedFile(); as file) {
+          <div class="selected-file">
+            <span>{{ file.name }}</span>
+            <span>{{ formatFileSize(file.size) }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- Attachment list -->
+      @if (attachmentsLoading()) {
+        <div class="loading-inline" role="status">
+          <span class="spinner small-spinner"></span>
+          <span>Loading attachments...</span>
+        </div>
+      } @else {
+        @if (attachments().length > 0) {
+          <div class="attachments-list">
+            @for (attachment of attachments(); track attachment.id) {
+              <article class="attachment-item">
+                <div class="attachment-icon">F</div>
+
+                <div class="attachment-info">
+                  <strong>{{ attachment.file_name }}</strong>
+                  <span>
+                    {{ formatFileSize(attachment.size_bytes) }}
+                    ·
+                    {{ attachment.created_at | date:'mediumDate' }}
+                  </span>
+                </div>
+
+                <div class="attachment-actions">
+                  <button
+                    type="button"
+                    class="action-button download-button"
+                    (click)="downloadAttachment(attachment)"
+                  >
+                    Download
+                  </button>
+
+                  @if (canDeleteAttachments) {
+                    <button
+                      type="button"
+                      class="action-button delete-button"
+                      [disabled]="deletingAttachmentId() === attachment.id"
+                      (click)="deleteAttachment(attachment)"
+                    >
+                      {{
+                        deletingAttachmentId() === attachment.id
+                          ? 'Deleting...'
+                          : 'Delete'
+                      }}
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="empty-state compact-empty">
+            <div class="empty-icon">F</div>
+            <h3>No attachments yet</h3>
+            <p>Upload a file to make it available to your team.</p>
+          </div>
+        }
+      }
+    </section>
+  }
+
+  <!-- Task load failure -->
+  @if (!loading() && !task()) {
+    <div class="empty-state error-empty">
+      <div class="empty-icon">!</div>
+      <h3>Task unavailable</h3>
+      <p>
+        The task could not be loaded. It may have been removed or you may
+        not have permission to access it.
+      </p>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        (click)="backToTasks()"
+      >
+        Return to Tasks
+      </button>
+    </div>
+  }
+
+</div>

@@ -1,0 +1,377 @@
+
+<div class="tenant-page">
+
+  <!-- PAGE HEADING -->
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">PLATFORM ADMINISTRATION</p>
+      <h1>Organizations</h1>
+      <p class="page-description">
+        Manage organizations and control their platform access.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="openCreateModal()"
+    >
+      <span>＋</span>
+      Create organization
+    </button>
+  </header>
+
+  <!-- SUCCESS MESSAGE -->
+  @if (successMessage()) {
+    <div class="alert success-alert" role="status">
+      <span>{{ successMessage() }}</span>
+      <button
+        type="button"
+        aria-label="Dismiss success message"
+        (click)="dismissMessages()"
+      >
+        ×
+      </button>
+    </div>
+  }
+
+  <!-- ERROR MESSAGE -->
+  @if (errorMessage()) {
+    <div class="alert error-alert" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button
+        type="button"
+        aria-label="Dismiss error message"
+        (click)="dismissMessages()"
+      >
+        ×
+      </button>
+    </div>
+  }
+
+  <!-- SUMMARY CARDS -->
+  <section class="summary-row">
+    <div class="summary-card">
+      <span class="summary-label">Total organizations</span>
+      <strong>{{ total() }}</strong>
+    </div>
+
+    <div class="summary-card">
+      <span class="summary-label">Showing records</span>
+      <strong>{{ tenants().length }}</strong>
+    </div>
+  </section>
+
+  <!-- ORGANIZATION TABLE -->
+  <section class="table-card">
+
+    <!-- TABLE TOOLBAR -->
+    <div class="table-toolbar">
+      <div>
+        <h2>All organizations</h2>
+        <p>Search and filter registered organizations.</p>
+      </div>
+
+      <!-- STATUS FILTER -->
+      <div class="table-filters">
+        <select
+          class="status-filter"
+          aria-label="Filter by organization status"
+          [value]="selectedStatus()"
+          [disabled]="loading()"
+          (change)="onStatusChange($any($event.target).value)"
+        >
+          <option value="">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- LOADING INDICATOR -->
+    @if (loading()) {
+      <div class="loading-indicator" role="status">
+        <span class="spinner"></span>
+        <span>Loading organizations...</span>
+      </div>
+    }
+
+    <!-- DATA TABLE ALWAYS REMAINS MOUNTED -->
+    <app-data-table
+      [rows]="tenants()"
+      [columns]="tenantColumns"
+      [actions]="tenantActions"
+      [serverSide]="true"
+      [totalRecords]="total()"
+      [page]="page()"
+      [serverPageSize]="pageSize()"
+      [searchPlaceholder]="'Search organizations...'"
+      [emptyMessage]="
+        loading()
+          ? 'Loading organizations...'
+          : 'No organizations found. Try changing your search or status filter.'
+      "
+      (searchChange)="onSearchChange($event)"
+      (pageChange)="changePage($event)"
+      (pageSizeChange)="onPageSizeChange($event)"
+      (rowAction)="onTenantAction($event)"
+    />
+
+  </section>
+
+</div>
+
+<!-- ================================================ -->
+<!-- CREATE ORGANIZATION MODAL -->
+<!-- ================================================ -->
+
+@if (createModalOpen()) {
+  <div
+    class="modal-overlay"
+    (click)="closeCreateModal()"
+  >
+    <section
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-title"
+      (click)="$event.stopPropagation()"
+    >
+
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">ORGANIZATION SETUP</p>
+          <h2 id="create-title">Create organization</h2>
+          <p>Add a new organization to ProjectSphere.</p>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Close dialog"
+          [disabled]="isCreating()"
+          (click)="closeCreateModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <!-- ORGANIZATION FORM -->
+      <form
+        [formGroup]="createForm"
+        (ngSubmit)="createTenant()"
+      >
+
+        <!-- ORGANIZATION NAME -->
+        <div class="form-field">
+          <label for="tenant-name">Organization name</label>
+
+          <input
+            id="tenant-name"
+            type="text"
+            formControlName="name"
+            placeholder="e.g. Northwind Labs"
+            autocomplete="organization"
+          />
+
+          @if (
+            createForm.controls.name.touched &&
+            createForm.controls.name.hasError('required')
+          ) {
+            <span class="field-error">
+              Organization name is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.name.touched &&
+            createForm.controls.name.hasError('maxlength')
+          ) {
+            <span class="field-error">
+              Maximum 120 characters allowed.
+            </span>
+          }
+        </div>
+
+        <!-- ORGANIZATION SLUG -->
+        <div class="form-field">
+          <label for="tenant-slug">Organization slug</label>
+
+          <input
+            id="tenant-slug"
+            type="text"
+            formControlName="slug"
+            placeholder="e.g. northwind-labs"
+            autocomplete="off"
+          />
+
+          <span class="field-hint">
+            Use lowercase letters, numbers and hyphens only.
+          </span>
+
+          @if (
+            createForm.controls.slug.touched &&
+            createForm.controls.slug.hasError('required')
+          ) {
+            <span class="field-error">
+              Organization slug is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.slug.touched &&
+            createForm.controls.slug.hasError('pattern')
+          ) {
+            <span class="field-error">
+              Use lowercase letters and numbers separated by hyphens.
+            </span>
+          }
+        </div>
+
+        <!-- CONTACT EMAIL -->
+        <div class="form-field">
+          <label for="tenant-email">Contact email</label>
+
+          <input
+            id="tenant-email"
+            type="email"
+            formControlName="contact_email"
+            placeholder="admin@company.com"
+            autocomplete="email"
+          />
+
+          @if (
+            createForm.controls.contact_email.touched &&
+            createForm.controls.contact_email.hasError('required')
+          ) {
+            <span class="field-error">
+              Contact email is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.contact_email.touched &&
+            createForm.controls.contact_email.hasError('email')
+          ) {
+            <span class="field-error">
+              Enter a valid email address.
+            </span>
+          }
+        </div>
+
+        <!-- FORM ERROR -->
+        @if (formError()) {
+          <div class="form-error-banner" role="alert">
+            {{ formError() }}
+          </div>
+        }
+
+        <!-- FORM ACTIONS -->
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="isCreating()"
+            (click)="closeCreateModal()"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="createForm.invalid || isCreating()"
+          >
+            {{
+              isCreating()
+                ? 'Creating...'
+                : 'Create organization'
+            }}
+          </button>
+        </div>
+
+      </form>
+    </section>
+  </div>
+}
+
+<!-- ================================================ -->
+<!-- ACTIVATE / DEACTIVATE CONFIRMATION MODAL -->
+<!-- ================================================ -->
+
+@if (pendingTenant(); as tenant) {
+  <div
+    class="modal-overlay"
+    (click)="cancelStatusChange()"
+  >
+    <section
+      class="confirm-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+      (click)="$event.stopPropagation()"
+    >
+
+      <div class="confirm-icon">
+        {{ tenant.status === 'ACTIVE' ? '!' : '✓' }}
+      </div>
+
+      <h2 id="confirm-title">
+        {{
+          tenant.status === 'ACTIVE'
+            ? 'Deactivate organization?'
+            : 'Activate organization?'
+        }}
+      </h2>
+
+      <p>
+        Are you sure you want to
+
+        {{
+          tenant.status === 'ACTIVE'
+            ? 'deactivate'
+            : 'activate'
+        }}
+
+        <strong>{{ tenant.name }}</strong>?
+      </p>
+
+      <p class="confirm-note">
+        {{
+          tenant.status === 'ACTIVE'
+            ? 'Users in this organization will no longer be able to access the workspace.'
+            : 'Users in this organization will regain access to the workspace.'
+        }}
+      </p>
+
+      <!-- CONFIRMATION ACTIONS -->
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="isUpdating()"
+          (click)="cancelStatusChange()"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="primary-button"
+          [class.danger-button]="tenant.status === 'ACTIVE'"
+          [disabled]="isUpdating()"
+          (click)="confirmStatusChange()"
+        >
+          {{
+            isUpdating()
+              ? 'Updating...'
+              : tenant.status === 'ACTIVE'
+                ? 'Deactivate'
+                : 'Activate'
+          }}
+        </button>
+      </div>
+
+    </section>
+  </div>
+}

@@ -1,49 +1,58 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import {
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+
+import { Component, inject, signal } from '@angular/core';
+import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  template: `
-    <form [formGroup]="form" (ngSubmit)="onSubmit()">
-      <label>
-        Email
-        <input type="email" formControlName="email" />
-      </label>
-      <div *ngIf="form.controls['email'].touched && form.controls['email'].invalid">
-        Valid email is required
-      </div>
-
-      <label>
-        Password
-        <input type="password" formControlName="password" />
-      </label>
-      <div *ngIf="form.controls['password'].touched && form.controls['password'].invalid">
-        Password is required
-      </div>
-
-      <button type="submit" [disabled]="form.invalid">Login</button>
-    </form>
-  `,
+  imports: [ReactiveFormsModule],
+  templateUrl: './login.html',
+  styleUrl: './login.scss',
 })
 export class LoginComponent {
-  form: FormGroup;
+  private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
 
-  constructor(fb: FormBuilder) {
-    this.form = fb.group({
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-    });
-  }
+  readonly auth = inject(AuthService);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly form = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required]],
+  });
 
   onSubmit(): void {
-    // wired to API in Phase 2
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.errorMessage.set(null);
+
+    this.auth.login(this.form.getRawValue()).subscribe({
+      next: (response) => {
+        const destination =
+          response.user.role === 'SUPER_ADMIN'
+            ? '/admin'
+            : '/app/dashboard';
+
+        void this.router.navigateByUrl(destination);
+      },
+
+      error: (error: unknown) => {
+        const apiMessage =
+          typeof error === 'object' &&
+          error !== null &&
+          'apiMessage' in error &&
+          typeof error.apiMessage === 'string'
+            ? error.apiMessage
+            : 'Unable to sign in. Please try again.';
+
+        this.errorMessage.set(apiMessage);
+      },
+    });
   }
 }

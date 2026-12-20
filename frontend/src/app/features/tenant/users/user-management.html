@@ -1,0 +1,534 @@
+
+<div class="users-page">
+
+  <!-- Page heading -->
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ORGANIZATION MANAGEMENT</p>
+      <h1>Team Members</h1>
+      <p class="page-description">
+        Manage your organization's users, roles and account access.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="openCreateModal()"
+    >
+      <span>＋</span>
+      Add user
+    </button>
+  </header>
+
+  <!-- Feedback messages -->
+  @if (successMessage()) {
+    <div class="alert success-alert" role="status">
+      <span>{{ successMessage() }}</span>
+      <button type="button" aria-label="Dismiss" (click)="dismissMessages()">×</button>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert error-alert" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" aria-label="Dismiss" (click)="dismissMessages()">×</button>
+    </div>
+  }
+
+  <!-- User summary -->
+  <section class="summary-row">
+    <article class="summary-card">
+      <span>Total users</span>
+      <strong>{{ total() }}</strong>
+    </article>
+
+    <article class="summary-card">
+      <span>Users on this page</span>
+      <strong>{{ users().length }}</strong>
+    </article>
+  </section>
+
+  <!-- User table -->
+  <section class="table-card">
+
+    <header class="table-toolbar">
+      <div>
+        <h2>Organization users</h2>
+        <p>View and manage accounts in your organization.</p>
+      </div>
+
+      <div class="table-filters">
+
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            placeholder="Search name or email..."
+            aria-label="Search users by name or email"
+            [value]="searchTerm()"
+            (input)="onSearchChange($any($event.target).value)"
+          />
+        </label>
+
+        <select
+          class="filter-select"
+          aria-label="Filter users by role"
+          [value]="selectedRole()"
+          (change)="onRoleChange($any($event.target).value)"
+        >
+          <option value="">All roles</option>
+          <option value="ORG_ADMIN">Organization Admin</option>
+          <option value="PROJECT_MANAGER">Project Manager</option>
+          <option value="TEAM_MEMBER">Team Member</option>
+        </select>
+
+        <select
+          class="filter-select"
+          aria-label="Filter users by account status"
+          [value]="selectedStatus()"
+          (change)="onStatusChange($any($event.target).value)"
+        >
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+
+      </div>
+    </header>
+
+    <!-- Sorting controls -->
+    <div class="sort-toolbar">
+      <label for="user-sort">Sort by</label>
+
+      <select
+        id="user-sort"
+        [value]="sortBy()"
+        (change)="onSortChange($any($event.target).value)"
+      >
+        <option value="created_at">Date created</option>
+        <option value="full_name">Full name</option>
+      </select>
+
+      <button
+        type="button"
+        class="sort-order-button"
+        (click)="toggleSortOrder()"
+      >
+        {{ sortOrder() === 'asc' ? 'Ascending ↑' : 'Descending ↓' }}
+      </button>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state">
+        <span class="spinner"></span>
+        <p>Loading organization users...</p>
+      </div>
+    }
+
+    @else if (users().length > 0) {
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Joined</th>
+              <th class="action-column">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (user of users(); track user.id) {
+              <tr>
+
+                <td>
+                  <div class="user-cell">
+                    <span class="user-avatar">
+                      {{ user.full_name.charAt(0).toUpperCase() }}
+                    </span>
+
+                    <div class="user-name">
+                      <strong>{{ user.full_name }}</strong>
+
+                      @if (isCurrentUser(user)) {
+                        <span class="current-user-label">You</span>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <td>{{ user.email }}</td>
+
+                <td>
+                  <span
+                    class="role-badge"
+                    [class.admin-role]="user.role === 'ORG_ADMIN'"
+                    [class.manager-role]="user.role === 'PROJECT_MANAGER'"
+                    [class.member-role]="user.role === 'TEAM_MEMBER'"
+                  >
+                    {{ user.role.replace('_', ' ') }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.active]="user.is_active"
+                    [class.inactive]="!user.is_active"
+                  >
+                    <span class="status-dot"></span>
+                    {{ user.is_active ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+
+                <td>{{ user.created_at | date: 'dd MMM yyyy' }}</td>
+
+                <td class="action-column">
+                  <div class="row-actions">
+
+                    <button
+                      type="button"
+                      class="edit-button"
+                      (click)="openEditModal(user)"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      class="status-action-button"
+                      [class.activate-action]="!user.is_active"
+                      [class.deactivate-action]="user.is_active"
+                      [disabled]="isCurrentUser(user) && user.is_active"
+                      [title]="
+                        isCurrentUser(user) && user.is_active
+                          ? 'You cannot deactivate your own account'
+                          : ''
+                      "
+                      (click)="requestStatusChange(user)"
+                    >
+                      {{ user.is_active ? 'Deactivate' : 'Activate' }}
+                    </button>
+
+                  </div>
+                </td>
+
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <footer class="table-footer">
+
+        <span class="pagination-info">
+          Showing {{ firstItem() }}–{{ lastItem() }}
+          of {{ total() }} users
+        </span>
+
+        <div class="pagination-controls">
+
+          <button
+            type="button"
+            class="page-button"
+            [disabled]="page() <= 1 || loading()"
+            (click)="changePage(page() - 1)"
+          >
+            Previous
+          </button>
+
+          <span class="page-number">
+            {{ page() }} / {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="page-button"
+            [disabled]="page() >= totalPages() || loading()"
+            (click)="changePage(page() + 1)"
+          >
+            Next
+          </button>
+
+        </div>
+      </footer>
+
+    }
+
+    @else {
+      <div class="empty-state">
+        <div class="empty-icon">U</div>
+        <h3>No users found</h3>
+
+        <p>
+          @if (searchTerm() || selectedRole() || selectedStatus() !== 'all') {
+            Try changing your search or filters.
+          } @else {
+            Add your first organization user to get started.
+          }
+        </p>
+
+        @if (!searchTerm() && !selectedRole() && selectedStatus() === 'all') {
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openCreateModal()"
+          >
+            Add user
+          </button>
+        }
+      </div>
+    }
+
+  </section>
+
+</div>
+
+
+<!-- Create / Edit User Modal -->
+@if (modalMode() !== null) {
+  <div class="modal-overlay" (click)="closeUserModal()">
+
+    <section
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="user-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">USER MANAGEMENT</p>
+
+          <h2 id="user-modal-title">
+            {{ modalMode() === 'create' ? 'Add new user' : 'Edit user' }}
+          </h2>
+
+          <p>
+            {{ modalMode() === 'create'
+              ? 'Create an account for your organization.'
+              : 'Update the selected user information.' }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Close dialog"
+          [disabled]="isSaving()"
+          (click)="closeUserModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <form [formGroup]="userForm" (ngSubmit)="saveUser()">
+
+        <div class="form-field">
+          <label for="user-name">Full name</label>
+
+          <input
+            id="user-name"
+            type="text"
+            formControlName="full_name"
+            placeholder="Enter full name"
+            maxlength="150"
+          />
+
+          @if (
+            userForm.controls.full_name.touched &&
+            userForm.controls.full_name.hasError('required')
+          ) {
+            <span class="field-error">Full name is required.</span>
+          }
+
+          @if (userForm.controls.full_name.hasError('maxlength')) {
+            <span class="field-error">
+              Maximum 150 characters allowed.
+            </span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="user-email">Email address</label>
+
+          <input
+            id="user-email"
+            type="email"
+            formControlName="email"
+            placeholder="name@company.com"
+            maxlength="254"
+          />
+
+          @if (
+            userForm.controls.email.touched &&
+            userForm.controls.email.hasError('required')
+          ) {
+            <span class="field-error">Email is required.</span>
+          }
+
+          @if (
+            userForm.controls.email.touched &&
+            userForm.controls.email.hasError('email')
+          ) {
+            <span class="field-error">Enter a valid email address.</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="user-password">
+            Password
+            @if (modalMode() === 'edit') {
+              <span class="optional-label">(Optional)</span>
+            }
+          </label>
+
+          <input
+            id="user-password"
+            type="password"
+            formControlName="password"
+            [placeholder]="
+              modalMode() === 'create'
+                ? 'Enter a password'
+                : 'Leave blank to keep current password'
+            "
+            autocomplete="new-password"
+          />
+
+          <span class="field-hint">
+            Minimum 8 characters. Maximum 72 bytes as validated by the backend.
+          </span>
+
+          @if (
+            userForm.controls.password.touched &&
+            userForm.controls.password.hasError('required')
+          ) {
+            <span class="field-error">
+              Password is required when creating a user.
+            </span>
+          }
+
+          @if (
+            userForm.controls.password.touched &&
+            userForm.controls.password.hasError('minlength')
+          ) {
+            <span class="field-error">
+              Password must contain at least 8 characters.
+            </span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="user-role">Organization role</label>
+
+          <select id="user-role" formControlName="role">
+            <option value="TEAM_MEMBER">Team Member</option>
+            <option value="PROJECT_MANAGER">Project Manager</option>
+            <option value="ORG_ADMIN">Organization Admin</option>
+          </select>
+
+          <span class="field-hint">
+            Super Admin accounts cannot be created here.
+          </span>
+        </div>
+
+        @if (formError()) {
+          <div class="form-error-banner" role="alert">
+            {{ formError() }}
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="isSaving()"
+            (click)="closeUserModal()"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="userForm.invalid || isSaving()"
+          >
+            {{ isSaving()
+              ? 'Saving...'
+              : modalMode() === 'create'
+                ? 'Create user'
+                : 'Save changes' }}
+          </button>
+        </div>
+
+      </form>
+
+    </section>
+  </div>
+}
+
+
+<!-- Activate / Deactivate Confirmation -->
+@if (pendingUser(); as user) {
+  <div class="modal-overlay" (click)="cancelStatusChange()">
+
+    <section
+      class="confirm-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="status-confirm-title"
+      (click)="$event.stopPropagation()"
+    >
+
+      <div class="confirm-icon">
+        {{ user.is_active ? '!' : '✓' }}
+      </div>
+
+      <h2 id="status-confirm-title">
+        {{ user.is_active ? 'Deactivate user?' : 'Activate user?' }}
+      </h2>
+
+      <p>
+        Are you sure you want to
+        {{ user.is_active ? 'deactivate' : 'activate' }}
+        <strong>{{ user.full_name }}</strong>?
+      </p>
+
+      <p class="confirm-note">
+        {{ user.is_active
+          ? 'This user will no longer be able to access the organization workspace.'
+          : 'This user will regain access to the organization workspace.' }}
+      </p>
+
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="isUpdatingStatus()"
+          (click)="cancelStatusChange()"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="primary-button"
+          [class.danger-button]="user.is_active"
+          [disabled]="isUpdatingStatus()"
+          (click)="confirmStatusChange()"
+        >
+          {{ isUpdatingStatus()
+            ? 'Updating...'
+            : user.is_active ? 'Deactivate' : 'Activate' }}
+        </button>
+      </div>
+
+    </section>
+  </div>
+}

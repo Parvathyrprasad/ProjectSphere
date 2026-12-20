@@ -1,0 +1,198 @@
+
+<div class="dashboard-page">
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">PLATFORM OVERVIEW</p>
+      <h1>Super Admin Dashboard</h1>
+      <p class="page-description">
+        Monitor organizations, users and overall platform activity.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="refresh-button"
+      (click)="loadDashboard()"
+      [disabled]="loading()"
+    >
+      <span class="refresh-icon">↻</span>
+      Refresh
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-grid">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="metric-card skeleton-card">
+          <div class="skeleton-line short"></div>
+          <div class="skeleton-line value"></div>
+          <div class="skeleton-line medium"></div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <section class="error-state" role="alert">
+      <div class="error-icon">!</div>
+      <div>
+        <h3>Dashboard unavailable</h3>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="retry-button" (click)="loadDashboard()">
+          Try again
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (!loading() && !errorMessage() && dashboard(); as stats) {
+
+    <section class="metrics-grid">
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Organizations</span>
+          <span class="metric-icon blue">O</span>
+        </div>
+        <div class="metric-value">{{ stats.total_tenants }}</div>
+        <p class="metric-footer">
+          <span class="positive">{{ stats.active_tenants }} active</span>
+          organizations
+        </p>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Users</span>
+          <span class="metric-icon green">U</span>
+        </div>
+        <div class="metric-value">{{ stats.total_users }}</div>
+        <p class="metric-footer">
+          <span class="positive">{{ stats.active_users }} active</span>
+          users
+        </p>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Projects</span>
+          <span class="metric-icon orange">P</span>
+        </div>
+        <div class="metric-value">{{ stats.total_projects }}</div>
+        <p class="metric-footer">Across all organizations</p>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Total Tasks</span>
+          <span class="metric-icon purple">T</span>
+        </div>
+        <div class="metric-value">{{ stats.total_tasks }}</div>
+        <p class="metric-footer">Platform-wide task count</p>
+      </article>
+
+    </section>
+
+    <section class="section-heading">
+      <div>
+        <h2>Platform breakdown</h2>
+        <p>Current organization and user account status.</p>
+      </div>
+      <span class="live-indicator">
+        <span></span>
+        Live API data
+      </span>
+    </section>
+
+    <section class="breakdown-grid">
+
+      <article class="breakdown-card">
+        <div class="card-heading">
+          <div>
+            <h3>Organizations</h3>
+            <p>Organization account status</p>
+          </div>
+          <span class="heading-icon">O</span>
+        </div>
+
+        <div class="breakdown-total">
+          {{ stats.total_tenants }}
+          <span>Total organizations</span>
+        </div>
+
+        <div class="progress-track">
+          <div
+            class="progress-fill blue-fill"
+            [style.width.%]="tenantActivePercentage()"
+          ></div>
+        </div>
+
+        <div class="legend-row">
+          <span>
+            <i class="legend-dot active-dot"></i>
+            Active
+          </span>
+          <strong>{{ stats.active_tenants }}</strong>
+        </div>
+
+        <div class="legend-row">
+          <span>
+            <i class="legend-dot inactive-dot"></i>
+            Inactive
+          </span>
+          <strong>{{ stats.inactive_tenants }}</strong>
+        </div>
+      </article>
+
+      <article class="breakdown-card">
+        <div class="card-heading">
+          <div>
+            <h3>User accounts</h3>
+            <p>Platform user account status</p>
+          </div>
+          <span class="heading-icon">U</span>
+        </div>
+
+        <div class="breakdown-total">
+          {{ stats.total_users }}
+          <span>Total users</span>
+        </div>
+
+        <div class="progress-track">
+          <div
+            class="progress-fill green-fill"
+            [style.width.%]="userActivePercentage()"
+          ></div>
+        </div>
+
+        <div class="legend-row">
+          <span>
+            <i class="legend-dot active-dot"></i>
+            Active
+          </span>
+          <strong>{{ stats.active_users }}</strong>
+        </div>
+
+        <div class="legend-row">
+          <span>
+            <i class="legend-dot inactive-dot"></i>
+            Inactive
+          </span>
+          <strong>{{ stats.inactive_users }}</strong>
+        </div>
+      </article>
+
+    </section>
+
+    @if (stats.total_tenants === 0 && stats.total_users === 0 &&
+         stats.total_projects === 0 && stats.total_tasks === 0) {
+      <div class="empty-state">
+        <h3>No platform activity yet</h3>
+        <p>Statistics will appear here as organizations and users are created.</p>
+      </div>
+    }
+
+  }
+
+</div>

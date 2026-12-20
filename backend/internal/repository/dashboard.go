@@ -49,6 +49,20 @@ type TenantDashboardStats struct {
 	OverdueTasks    int `json:"overdue_tasks"`
 }
 
+// ProjectManagerDashboardStats contains statistics
+// limited to projects managed by one Project Manager.
+type ProjectManagerDashboardStats struct {
+	TotalProjects  int `json:"total_projects"`
+	ActiveProjects int `json:"active_projects"`
+
+	TotalTasks      int `json:"total_tasks"`
+	TodoTasks       int `json:"todo_tasks"`
+	InProgressTasks int `json:"in_progress_tasks"`
+	ReviewTasks     int `json:"review_tasks"`
+	DoneTasks       int `json:"done_tasks"`
+	OverdueTasks    int `json:"overdue_tasks"`
+}
+
 // NewDashboardRepository creates a DashboardRepository.
 func NewDashboardRepository(client *ent.Client) *DashboardRepository {
 	return &DashboardRepository{
@@ -69,7 +83,6 @@ func (r *DashboardRepository) SuperAdmin(
 
 	stats := &SuperAdminDashboardStats{}
 
-	// Declare the error variable before assigning to struct fields.
 	var err error
 
 	// 1. Count all tenants.
@@ -153,7 +166,6 @@ func (r *DashboardRepository) Tenant(
 
 	stats := &TenantDashboardStats{}
 
-	// Declare the error variable before assigning to struct fields.
 	var err error
 
 	// 1. Count users belonging to this tenant.
@@ -257,6 +269,180 @@ func (r *DashboardRepository) Tenant(
 		Count(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("counting overdue tasks: %w", err)
+	}
+
+	return stats, nil
+}
+
+// ProjectManager retrieves statistics for projects
+// assigned to one Project Manager within their organization.
+func (r *DashboardRepository) ProjectManager(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	managerID uuid.UUID,
+) (*ProjectManagerDashboardStats, error) {
+
+	if r.client == nil {
+		return nil, fmt.Errorf(
+			"dashboard repository has no database client",
+		)
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if managerID == uuid.Nil {
+		return nil, fmt.Errorf("valid manager ID is required")
+	}
+
+	stats := &ProjectManagerDashboardStats{}
+
+	var err error
+
+	// 1. Count projects assigned to this manager
+	// within the authenticated organization.
+	stats.TotalProjects, err = r.client.Project.Query().
+		Where(
+			project.TenantIDEQ(tenantID),
+			project.ManagerIDEQ(managerID),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager projects: %w",
+			err,
+		)
+	}
+
+	// 2. Count active projects assigned to this manager.
+	stats.ActiveProjects, err = r.client.Project.Query().
+		Where(
+			project.TenantIDEQ(tenantID),
+			project.ManagerIDEQ(managerID),
+			project.StatusEQ(project.StatusACTIVE),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting active manager projects: %w",
+			err,
+		)
+	}
+
+	// The following queries count only tasks that belong to
+	// projects managed by this user and to this organization.
+
+	// 3. Count all tasks across the manager's projects.
+	stats.TotalTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager tasks: %w",
+			err,
+		)
+	}
+
+	// 4. Count TODO tasks.
+	stats.TodoTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.StatusEQ(task.StatusTODO),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager TODO tasks: %w",
+			err,
+		)
+	}
+
+	// 5. Count IN_PROGRESS tasks.
+	stats.InProgressTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.StatusEQ(task.StatusIN_PROGRESS),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager IN_PROGRESS tasks: %w",
+			err,
+		)
+	}
+
+	// 6. Count REVIEW tasks.
+	stats.ReviewTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.StatusEQ(task.StatusREVIEW),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager REVIEW tasks: %w",
+			err,
+		)
+	}
+
+	// 7. Count DONE tasks.
+	stats.DoneTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.StatusEQ(task.StatusDONE),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager DONE tasks: %w",
+			err,
+		)
+	}
+
+	// 8. Count overdue tasks across the manager's projects.
+	// Tasks without due dates are excluded.
+	// Completed tasks are not considered overdue.
+	now := time.Now()
+
+	stats.OverdueTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.DueDateLT(now),
+			task.StatusNEQ(task.StatusDONE),
+			task.HasProjectWith(
+				project.TenantIDEQ(tenantID),
+				project.ManagerIDEQ(managerID),
+			),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"counting manager overdue tasks: %w",
+			err,
+		)
 	}
 
 	return stats, nil

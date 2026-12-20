@@ -1,0 +1,304 @@
+<div class="audit-page">
+
+  <!-- Page heading -->
+  <header class="page-header">
+    <div>
+      <span class="page-eyebrow">WORKSPACE / ADMINISTRATION</span>
+      <h1>Audit Logs</h1>
+      <p>Track important activities and changes within your organization.</p>
+    </div>
+
+    <div class="header-icon" aria-hidden="true">A</div>
+  </header>
+
+  <!-- Total records -->
+  <section class="summary-card" aria-label="Audit summary">
+    <div class="summary-icon">A</div>
+    <div>
+      <span class="summary-label">Total Activity Records</span>
+      <strong class="summary-value">{{ total() }}</strong>
+    </div>
+  </section>
+
+  <!-- Filters -->
+  <section class="audit-card">
+    <div class="section-heading">
+      <div>
+        <h2>Filter Activity</h2>
+        <p>Find records using activity details and date ranges.</p>
+      </div>
+    </div>
+
+    <form class="filter-form" (ngSubmit)="applyFilters()">
+
+      <div class="filter-grid">
+
+        <div class="filter-field">
+          <label for="actor-id">Actor ID</label>
+          <input
+            id="actor-id"
+            name="actorId"
+            type="text"
+            [(ngModel)]="actorId"
+            placeholder="Enter actor UUID"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="action-filter">Action</label>
+          <input
+            id="action-filter"
+            name="actionFilter"
+            type="text"
+            [(ngModel)]="actionFilter"
+            placeholder="e.g. task_created"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="entity-type">Entity Type</label>
+          <input
+            id="entity-type"
+            name="entityTypeFilter"
+            type="text"
+            [(ngModel)]="entityTypeFilter"
+            placeholder="e.g. task, project"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="entity-id">Entity ID</label>
+          <input
+            id="entity-id"
+            name="entityIdFilter"
+            type="text"
+            [(ngModel)]="entityIdFilter"
+            placeholder="Enter entity ID"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="from-date">From Date</label>
+          <input
+            id="from-date"
+            name="fromDate"
+            type="date"
+            [(ngModel)]="fromDate"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="to-date">To Date</label>
+          <input
+            id="to-date"
+            name="toDate"
+            type="date"
+            [(ngModel)]="toDate"
+          />
+        </div>
+
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="clearFilters()"
+          [disabled]="loading()"
+        >
+          Clear Filters
+        </button>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="loading()"
+        >
+          Apply Filters
+        </button>
+      </div>
+
+    </form>
+  </section>
+
+  <!-- Activity records -->
+  <section class="audit-card records-card">
+
+    <div class="section-heading records-heading">
+      <div>
+        <h2>Activity History</h2>
+        <p>Recent actions performed within your organization.</p>
+      </div>
+
+      <button
+        type="button"
+        class="refresh-button"
+        (click)="loadLogs()"
+        [disabled]="loading()"
+      >
+        {{ loading() ? 'Loading...' : 'Refresh' }}
+      </button>
+    </div>
+
+    <!-- Error state -->
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button
+          type="button"
+          class="retry-button"
+          (click)="loadLogs()"
+          [disabled]="loading()"
+        >
+          Retry
+        </button>
+      </div>
+    }
+
+    <!-- Loading state -->
+    @if (loading()) {
+      <div class="loading-state" role="status">
+        <span class="spinner"></span>
+        <p>Loading activity records...</p>
+      </div>
+    }
+
+    <!-- Records table -->
+    @if (!loading() && !errorMessage() && logs().length > 0) {
+      <div class="table-wrapper">
+        <table class="audit-table">
+
+          <thead>
+            <tr>
+              <th scope="col">DATE & TIME</th>
+              <th scope="col">ACTION</th>
+              <th scope="col">ACTOR ID</th>
+              <th scope="col">ENTITY TYPE</th>
+              <th scope="col">ENTITY ID</th>
+              <th scope="col">METADATA</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (log of logs(); track log.id) {
+              <tr>
+
+                <td class="date-cell">
+                  {{ log.created_at | date:'medium' }}
+                </td>
+
+                <td>
+                  <span class="action-badge">
+                    {{ formatAction(log.action) }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="id-value"
+                    [title]="log.actor_id"
+                  >
+                    {{ formatActor(log.actor_id) }}
+                  </span>
+                </td>
+
+                <td>
+                  {{ formatEntityType(log.entity_type) }}
+                </td>
+
+                <td>
+                  <span
+                    class="id-value"
+                    [title]="log.entity_id"
+                  >
+                    {{ formatActor(log.entity_id) }}
+                  </span>
+                </td>
+
+                <td>
+                  <details class="metadata-details">
+                    <summary>View details</summary>
+                    <pre>{{ formatMetadata(log.metadata) }}</pre>
+                  </details>
+                </td>
+
+              </tr>
+            }
+          </tbody>
+
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <footer class="pagination">
+
+        <div class="pagination-info">
+          Showing {{ startRecord() }}–{{ endRecord() }}
+          of {{ total() }} records
+        </div>
+
+        <div class="pagination-controls">
+
+          <label for="page-size">Rows:</label>
+
+          <select
+            id="page-size"
+            [ngModel]="pageSize()"
+            (ngModelChange)="changePageSize(+$event)"
+            [ngModelOptions]="{ standalone: true }"
+            [disabled]="loading()"
+          >
+            @for (size of pageSizeOptions; track size) {
+              <option [ngValue]="size">{{ size }}</option>
+            }
+          </select>
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() <= 1 || loading()"
+            (click)="changePage(page() - 1)"
+          >
+            Previous
+          </button>
+
+          <span class="page-indicator">
+            Page {{ page() }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="pagination-button"
+            [disabled]="page() >= totalPages() || loading()"
+            (click)="changePage(page() + 1)"
+          >
+            Next
+          </button>
+
+        </div>
+
+      </footer>
+    }
+
+    <!-- Empty state -->
+    @if (!loading() && !errorMessage() && logs().length === 0) {
+      <div class="empty-state">
+        <div class="empty-icon">A</div>
+        <h3>No activity records found</h3>
+        <p>
+          There are no audit records matching the selected filters.
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="clearFilters()"
+        >
+          Clear Filters
+        </button>
+      </div>
+    }
+
+  </section>
+
+</div>

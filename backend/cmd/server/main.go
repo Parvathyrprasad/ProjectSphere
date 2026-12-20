@@ -228,6 +228,9 @@ func run() error {
 		auditService,
 	)
 
+	// Initialize persistent platform settings handler.
+	platformSettingsHandler := handler.NewPlatformSettingsHandler(db)
+
 	// All routes in this group require an authenticated Super Admin.
 	admin := router.Group("/api/v1/admin")
 
@@ -280,6 +283,17 @@ func run() error {
 			"/audit-logs",
 			auditHandler.ListAll,
 		)
+
+		// Super Admin platform settings.
+		admin.GET(
+			"/settings",
+			platformSettingsHandler.Get,
+		)
+
+		admin.PUT(
+			"/settings",
+			platformSettingsHandler.Update,
+		)
 	}
 
 	// Tenant audit logs are limited to the authenticated tenant.
@@ -307,7 +321,10 @@ func run() error {
 	dashboardRoutes.Use(
 		middleware.Auth(client, cfg.JWTSecret),
 		middleware.SupportAccess(client),
-		middleware.RequireRole("ORG_ADMIN"),
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
 	)
 
 	dashboardRoutes.GET(

@@ -1,0 +1,38 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-todo {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.status-progress {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.status-review {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.status-done {
+  color: #166534;
+  background: #dcfce7;
+}

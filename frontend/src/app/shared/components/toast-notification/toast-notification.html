@@ -1,0 +1,28 @@
+@if (message) {
+  <div
+    class="toast"
+    [class.toast-success]="type === 'success'"
+    [class.toast-error]="type === 'error'"
+    [class.toast-info]="type === 'info'"
+    [attr.role]="type === 'error' ? 'alert' : 'status'"
+    aria-live="polite"
+  >
+    <span class="toast-icon" aria-hidden="true">
+      {{ icon }}
+    </span>
+
+    <div class="toast-content">
+      <strong class="toast-title">{{ title }}</strong>
+      <p class="toast-message">{{ message }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="toast-close"
+      aria-label="Dismiss notification"
+      (click)="dismiss()"
+    >
+      ×
+    </button>
+  </div>
+}

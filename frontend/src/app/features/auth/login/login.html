@@ -1,0 +1,144 @@
+
+<main class="auth-page">
+  <aside class="auth-aside">
+    <div class="brand">
+      <span class="brand-mark">PS</span>
+      <span class="brand-name">ProjectSphere</span>
+    </div>
+
+    <div class="aside-content">
+      <p class="eyebrow">WORK WITH CLARITY</p>
+
+      <h1>
+        Bring your projects,
+        people and priorities
+        into one workspace.
+      </h1>
+
+      <p class="aside-description">
+        A connected workspace for teams to plan work,
+        manage delivery and stay accountable.
+      </p>
+
+      <div class="feature-list">
+        <div class="feature-item">
+          <span class="feature-icon">01</span>
+          <span>One clear view of every project</span>
+        </div>
+
+        <div class="feature-item">
+          <span class="feature-icon">02</span>
+          <span>Ownership across every task</span>
+        </div>
+
+        <div class="feature-item">
+          <span class="feature-icon">03</span>
+          <span>Visibility across your organization</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="aside-footer">
+      © 2026 ProjectSphere. All rights reserved.
+    </p>
+  </aside>
+
+  <section class="auth-main">
+    <div class="login-card">
+      <div class="mobile-brand">
+        <span class="brand-mark">PS</span>
+        <span class="brand-name">ProjectSphere</span>
+      </div>
+
+      <p class="eyebrow form-eyebrow">WORKSPACE ACCESS</p>
+
+      <h2>Welcome back</h2>
+
+      <p class="login-description">
+        Sign in using your registered work account.
+      </p>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="form-field">
+          <label for="email">Work email</label>
+
+          <input
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="name@company.com"
+            autocomplete="username"
+            [class.invalid]="
+              form.controls.email.touched &&
+              form.controls.email.invalid
+            "
+          />
+
+          @if (
+            form.controls.email.touched &&
+            form.controls.email.invalid
+          ) {
+            <span class="field-error">
+              @if (form.controls.email.hasError('required')) {
+                Email address is required.
+              } @else {
+                Enter a valid email address.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="password">Password</label>
+
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            [class.invalid]="
+              form.controls.password.touched &&
+              form.controls.password.invalid
+            "
+          />
+
+          @if (
+            form.controls.password.touched &&
+            form.controls.password.hasError('required')
+          ) {
+            <span class="field-error">
+              Password is required.
+            </span>
+          }
+        </div>
+
+        @if (errorMessage()) {
+          <div class="error-banner" role="alert">
+            <span class="error-icon">!</span>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <button
+          class="submit-button"
+          type="submit"
+          [disabled]="form.invalid || auth.isLoading()"
+        >
+          @if (auth.isLoading()) {
+            <span class="spinner"></span>
+            Signing in...
+          } @else {
+            Sign in to ProjectSphere
+            <span class="button-arrow">→</span>
+          }
+        </button>
+      </form>
+
+      <div class="security-note">
+        <span class="security-dot"></span>
+        Secure access to your organization workspace
+      </div>
+    </div>
+  </section>
+</main>

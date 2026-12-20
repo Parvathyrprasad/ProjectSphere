@@ -1,0 +1,171 @@
+<div class="activity-page">
+
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">PLATFORM ADMINISTRATION</p>
+      <h1>Activity Logs</h1>
+      <p class="page-description">
+        Monitor platform-wide actions and organization activity.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="refresh-button"
+      [disabled]="loading()"
+      (click)="loadLogs()"
+    >
+      ↻ Refresh
+    </button>
+  </header>
+
+  <section class="summary-card">
+    <div>
+      <span class="summary-label">Total activity records</span>
+      <h2>{{ total() }}</h2>
+      <span class="summary-description">
+        Platform-wide audit history
+      </span>
+    </div>
+
+    <span class="summary-icon">A</span>
+  </section>
+
+  <section class="filter-card">
+
+    <div class="section-heading">
+      <div>
+        <h2>Filter activity</h2>
+        <p>Find records using the available audit fields.</p>
+      </div>
+    </div>
+
+    <form
+      [formGroup]="filters"
+      (ngSubmit)="applyFilters()"
+    >
+
+      <div class="filter-grid">
+
+        <div class="field">
+          <label for="actor">Actor ID</label>
+          <input
+            id="actor"
+            type="text"
+            formControlName="actor_id"
+            placeholder="Enter actor UUID"
+          />
+        </div>
+
+        <div class="field">
+          <label for="action">Action</label>
+          <input
+            id="action"
+            type="text"
+            formControlName="action"
+            placeholder="Enter action"
+          />
+        </div>
+
+        <div class="field">
+          <label for="entityType">Entity type</label>
+          <input
+            id="entityType"
+            type="text"
+            formControlName="entity_type"
+            placeholder="Enter entity type"
+          />
+        </div>
+
+        <div class="field">
+          <label for="entityId">Entity ID</label>
+          <input
+            id="entityId"
+            type="text"
+            formControlName="entity_id"
+            placeholder="Enter entity ID"
+          />
+        </div>
+
+        <div class="field">
+          <label for="from">From date</label>
+          <input
+            id="from"
+            type="date"
+            formControlName="from"
+          />
+        </div>
+
+        <div class="field">
+          <label for="to">To date</label>
+          <input
+            id="to"
+            type="date"
+            formControlName="to"
+          />
+        </div>
+
+      </div>
+
+      <div class="filter-actions">
+        <button
+          class="primary-button"
+          type="submit"
+          [disabled]="loading()"
+        >
+          Apply filters
+        </button>
+
+        <button
+          class="secondary-button"
+          type="button"
+          [disabled]="loading()"
+          (click)="clearFilters()"
+        >
+          Clear filters
+        </button>
+      </div>
+
+    </form>
+  </section>
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <section class="table-card">
+
+    <div class="table-heading">
+      <div>
+        <h2>Platform activity</h2>
+        <p>
+          Showing {{ logs().length }} records on this page
+          out of {{ total() }} total records.
+        </p>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-indicator" role="status">
+        Loading activity records...
+      </div>
+    }
+
+    <app-data-table
+      [rows]="logs()"
+      [columns]="columns"
+      [serverSide]="true"
+      [totalRecords]="total()"
+      [page]="page()"
+      [serverPageSize]="pageSize()"
+      emptyMessage="No activity records found."
+      searchPlaceholder="Search is available through the filters above."
+      (pageChange)="changePage($event)"
+      (pageSizeChange)="changePageSize($event)"
+    />
+
+  </section>
+
+</div>

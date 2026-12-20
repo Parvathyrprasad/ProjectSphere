@@ -14,7 +14,8 @@ import (
 )
 
 var (
-	ErrTenantNotFound      = errors.New("tenant not found")
+	ErrTenantNotFound = errors.New("tenant not found")
+
 	ErrInvalidTenantStatus = errors.New(
 		"tenant status must be ACTIVE or INACTIVE",
 	)
@@ -55,7 +56,7 @@ func NewTenantRepository(client *ent.Client) *TenantRepository {
 	}
 }
 
-// List retrieves tenants with optional filters and pagination.
+// List retrieves tenants with optional search, status filtering and pagination.
 func (r *TenantRepository) List(
 	ctx context.Context,
 	params TenantListParams,
@@ -67,7 +68,7 @@ func (r *TenantRepository) List(
 		)
 	}
 
-	// Apply default pagination.
+	// Normalize pagination.
 	if params.Page < 1 {
 		params.Page = 1
 	}
@@ -80,26 +81,39 @@ func (r *TenantRepository) List(
 		params.PageSize = 100
 	}
 
-	// Build the count query.
-	countQuery := r.client.Tenant.Query()
+	// Normalize search and status.
+	search := strings.TrimSpace(params.Search)
 
-	// Build the list query.
+	statusValue := strings.ToUpper(
+		strings.TrimSpace(params.Status),
+	)
+
+	// Build independent count and list queries.
+	countQuery := r.client.Tenant.Query()
 	listQuery := r.client.Tenant.Query()
 
-	if params.Search != "" {
-		search := strings.TrimSpace(params.Search)
+	// Search across organization name, contact email and slug.
+	if search != "" {
 
-		countQuery = countQuery.Where(
+		searchPredicate := tenant.Or(
 			tenant.NameContainsFold(search),
+			tenant.ContactEmailContainsFold(search),
+			tenant.SlugContainsFold(search),
 		)
 
-		listQuery = listQuery.Where(
-			tenant.NameContainsFold(search),
-		)
+		countQuery = countQuery.Where(searchPredicate)
+		listQuery = listQuery.Where(searchPredicate)
 	}
 
-	if params.Status != "" {
-		status := tenant.Status(params.Status)
+	// Apply the selected status filter.
+	if statusValue != "" {
+
+		if statusValue != "ACTIVE" &&
+			statusValue != "INACTIVE" {
+			return nil, 0, ErrInvalidTenantStatus
+		}
+
+		status := tenant.Status(statusValue)
 
 		countQuery = countQuery.Where(
 			tenant.StatusEQ(status),
@@ -110,7 +124,7 @@ func (r *TenantRepository) List(
 		)
 	}
 
-	// Count matching tenants.
+	// Count all records matching the search and status filters.
 	total, err := countQuery.Count(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf(
@@ -119,9 +133,11 @@ func (r *TenantRepository) List(
 		)
 	}
 
+	// Calculate pagination offset.
 	offset := (params.Page - 1) * params.PageSize
 
-	// Retrieve tenants, newest first.
+	// Retrieve the matching tenant records.
+	// Newest organizations appear first.
 	tenants, err := listQuery.
 		Order(tenant.ByCreatedAt(sql.OrderDesc())).
 		Limit(params.PageSize).
@@ -151,9 +167,12 @@ func (r *TenantRepository) Create(
 	}
 
 	if params.ActorID == uuid.Nil {
-		return nil, fmt.Errorf("valid actor ID is required")
+		return nil, fmt.Errorf(
+			"valid actor ID is required",
+		)
 	}
 
+	// Normalize input.
 	params.Name = strings.TrimSpace(params.Name)
 	params.Slug = strings.TrimSpace(params.Slug)
 	params.ContactEmail = strings.TrimSpace(params.ContactEmail)
@@ -161,6 +180,7 @@ func (r *TenantRepository) Create(
 	if params.Name == "" ||
 		params.Slug == "" ||
 		params.ContactEmail == "" {
+
 		return nil, fmt.Errorf(
 			"name, slug and contact email are required",
 		)
@@ -238,21 +258,26 @@ func (r *TenantRepository) UpdateStatus(
 		)
 	}
 
-	if params.ActorID == uuid.Nil || params.TenantID == uuid.Nil {
+	if params.ActorID == uuid.Nil ||
+		params.TenantID == uuid.Nil {
+
 		return nil, fmt.Errorf(
 			"valid actor and tenant IDs are required",
 		)
 	}
 
+	// Normalize and validate status.
 	params.Status = strings.ToUpper(
 		strings.TrimSpace(params.Status),
 	)
 
 	if params.Status != "ACTIVE" &&
 		params.Status != "INACTIVE" {
+
 		return nil, ErrInvalidTenantStatus
 	}
 
+	// Begin transaction.
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, fmt.Errorf(
@@ -290,6 +315,7 @@ func (r *TenantRepository) UpdateStatus(
 
 	newStatus := tenant.Status(params.Status)
 
+	// Update tenant status.
 	updatedTenant, err := tx.Tenant.UpdateOneID(params.TenantID).
 		SetStatus(newStatus).
 		Save(ctx)
@@ -301,7 +327,9 @@ func (r *TenantRepository) UpdateStatus(
 		)
 	}
 
+	// Determine audit action.
 	action := "tenant_activated"
+
 	if newStatus == tenant.StatusINACTIVE {
 		action = "tenant_deactivated"
 	}
@@ -325,6 +353,7 @@ func (r *TenantRepository) UpdateStatus(
 		)
 	}
 
+	// Commit status update and audit event together.
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(
 			"committing tenant status transaction: %w",

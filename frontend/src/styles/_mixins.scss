@@ -1,32 +1,42 @@
-// Breakpoints
+
+/* Responsive breakpoints */
 $bp-mobile: 768px;
 $bp-tablet: 1024px;
 
+/* Responsive media queries */
 @mixin respond-to($breakpoint) {
   @if $breakpoint == mobile {
-    @media (max-width: #{$bp-mobile - 1px}) { @content; }
+    @media (max-width: #{$bp-mobile - 1px}) {
+      @content;
+    }
   } @else if $breakpoint == tablet {
-    @media (min-width: #{$bp-mobile}) and (max-width: #{$bp-tablet - 1px}) { @content; }
+    @media (min-width: #{$bp-mobile}) and (max-width: #{$bp-tablet - 1px}) {
+      @content;
+    }
   } @else if $breakpoint == desktop {
-    @media (min-width: $bp-tablet) { @content; }
+    @media (min-width: $bp-tablet) {
+      @content;
+    }
   } @else {
     @error "Unknown breakpoint: #{$breakpoint}";
   }
 }
 
+/* Flat card design without shadows */
 @mixin card-base {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
 }
 
+/* Horizontal alignment */
 @mixin flex-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
+/* Prevent text overflow */
 @mixin truncate {
   overflow: hidden;
   text-overflow: ellipsis;

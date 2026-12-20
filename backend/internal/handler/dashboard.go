@@ -25,17 +25,6 @@ func NewDashboardHandler(
 }
 
 // SuperAdmin returns platform-wide dashboard statistics.
-//
-// @Summary Super Admin dashboard
-// @Description Returns platform-wide tenant, user, project and task statistics.
-// @Tags admin-dashboard
-// @Security BearerAuth
-// @Produce json
-// @Success 200 {object} repository.SuperAdminDashboardStats
-// @Failure 401 {object} response.ErrorEnvelope
-// @Failure 403 {object} response.ErrorEnvelope
-// @Failure 500 {object} response.ErrorEnvelope
-// @Router /admin/dashboard [get]
 func (h *DashboardHandler) SuperAdmin(c *gin.Context) {
 	if h.service == nil {
 		response.InternalServerError(c)
@@ -60,18 +49,10 @@ func (h *DashboardHandler) SuperAdmin(c *gin.Context) {
 	})
 }
 
-// Tenant returns dashboard statistics for the authenticated organization.
+// Tenant returns role-specific dashboard statistics.
 //
-// @Summary Tenant dashboard
-// @Description Returns users, projects, task statuses and overdue task statistics for the authenticated organization.
-// @Tags dashboard
-// @Security BearerAuth
-// @Produce json
-// @Success 200 {object} repository.TenantDashboardStats
-// @Failure 401 {object} response.ErrorEnvelope
-// @Failure 403 {object} response.ErrorEnvelope
-// @Failure 500 {object} response.ErrorEnvelope
-// @Router /dashboard [get]
+// Organization Admins receive organization-wide statistics.
+// Project Managers receive statistics for their assigned projects.
 func (h *DashboardHandler) Tenant(c *gin.Context) {
 	if h.service == nil {
 		response.InternalServerError(c)
@@ -87,15 +68,46 @@ func (h *DashboardHandler) Tenant(c *gin.Context) {
 		return
 	}
 
-	stats, err := h.service.TenantDashboard(
-		c.Request.Context(),
-		tenantID,
-	)
+	var stats any
+
+	switch c.GetString("role") {
+
+	case "ORG_ADMIN":
+		stats, err = h.service.TenantDashboard(
+			c.Request.Context(),
+			tenantID,
+		)
+
+	case "PROJECT_MANAGER":
+		managerID, identityErr := authenticatedUserID(c)
+		if identityErr != nil {
+			response.Unauthorized(
+				c,
+				"Invalid authenticated user identity",
+			)
+			return
+		}
+
+		stats, err = h.service.ProjectManagerDashboard(
+			c.Request.Context(),
+			tenantID,
+			managerID,
+		)
+
+	default:
+		response.Forbidden(
+			c,
+			"You do not have permission to access this dashboard",
+		)
+		return
+	}
+
 	if err != nil {
 		slog.Error(
 			"retrieving tenant dashboard failed",
 			"error", err,
 			"tenant_id", tenantID,
+			"role", c.GetString("role"),
 		)
 
 		response.InternalServerError(c)

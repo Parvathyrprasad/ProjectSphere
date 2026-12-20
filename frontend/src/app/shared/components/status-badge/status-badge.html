@@ -1,0 +1,10 @@
+<span
+  class="status-badge"
+  [class.status-todo]="status === 'TODO'"
+  [class.status-progress]="status === 'IN_PROGRESS'"
+  [class.status-review]="status === 'REVIEW'"
+  [class.status-done]="status === 'DONE'"
+  [attr.aria-label]="'Task status: ' + statusLabel"
+>
+  {{ statusLabel }}
+</span>
