@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -159,6 +160,11 @@ func newSecurityTestEnv(t *testing.T) *securityTestEnv {
 		t.Fatalf("create Tenant B task: %v", err)
 	}
 
+	t.Setenv(
+		"ATTACHMENT_STORAGE_PATH",
+		filepath.Join(t.TempDir(), "task-attachments"),
+	)
+
 	env.router = newSecurityTestRouter(client)
 
 	return env
@@ -297,6 +303,25 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 	taskService := service.NewTaskService(taskRepository)
 	taskHandler := NewTaskHandler(taskService)
 
+	// Task Comment Repository, Service and Handler.
+	taskCommentRepository := repository.NewTaskCommentRepository(client)
+	taskCommentService := service.NewTaskCommentService(
+		taskCommentRepository,
+	)
+	taskCommentHandler := NewTaskCommentHandler(
+		taskCommentService,
+	)
+
+	// Task Attachment Repository, Service and Handler.
+	taskAttachmentRepository := repository.NewTaskAttachmentRepository(client)
+	taskAttachmentService := service.NewTaskAttachmentService(
+		taskAttachmentRepository,
+	)
+	taskAttachmentHandler := NewTaskAttachmentHandler(
+		taskAttachmentService,
+	)
+
+	// Register authenticated task routes.
 	taskRoutes := router.Group("/api/v1/tasks")
 	taskRoutes.Use(
 		middleware.Auth(client, integrationSecret),
@@ -343,6 +368,80 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 			projectjwt.ProjectManager,
 		),
 		taskHandler.Delete,
+	)
+
+	// Task Comment API routes.
+	taskRoutes.GET(
+		"/:id/comments",
+		taskCommentHandler.List,
+	)
+
+	taskRoutes.POST(
+		"/:id/comments",
+		taskCommentHandler.Create,
+	)
+
+	// Task Attachment API routes.
+	taskRoutes.GET(
+		"/:id/attachments",
+		taskAttachmentHandler.List,
+	)
+
+	taskRoutes.POST(
+		"/:id/attachments",
+		taskAttachmentHandler.Upload,
+	)
+
+	taskRoutes.GET(
+		"/:id/attachments/:attachment_id/download",
+		taskAttachmentHandler.Download,
+	)
+
+	taskRoutes.DELETE(
+		"/:id/attachments/:attachment_id",
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
+		taskAttachmentHandler.Delete,
+	)
+
+	// Notification API routes.
+	notificationRepository := repository.NewNotificationRepository(client)
+	notificationService := service.NewNotificationService(
+		notificationRepository,
+	)
+	notificationHandler := NewNotificationHandler(notificationService)
+
+	notificationRoutes := router.Group("/api/v1/notifications")
+	notificationRoutes.Use(
+		middleware.Auth(client, integrationSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+			projectjwt.TeamMember,
+		),
+	)
+
+	notificationRoutes.GET(
+		"",
+		notificationHandler.List,
+	)
+
+	notificationRoutes.GET(
+		"/unread-count",
+		notificationHandler.UnreadCount,
+	)
+
+	notificationRoutes.PATCH(
+		"/:id/read",
+		notificationHandler.MarkRead,
+	)
+
+	notificationRoutes.PATCH(
+		"/read-all",
+		notificationHandler.MarkAllRead,
 	)
 
 	// Protected Super Admin test route.
