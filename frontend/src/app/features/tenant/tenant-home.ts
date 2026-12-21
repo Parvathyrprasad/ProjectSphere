@@ -26,7 +26,6 @@ export class TenantHomeComponent implements OnInit {
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
-  // Identify the currently authenticated role.
   readonly role = this.authService.role;
 
   readonly isOrgAdmin = computed(
@@ -37,15 +36,24 @@ export class TenantHomeComponent implements OnInit {
     () => this.role() === 'PROJECT_MANAGER',
   );
 
-  // Task distribution is calculated from the returned dashboard data.
+  readonly isTeamMember = computed(
+    () => this.role() === 'TEAM_MEMBER',
+  );
+
   readonly taskStatuses = computed(() => {
     const stats = this.dashboard();
 
-    if (!stats) return [];
+    if (!stats) {
+      return [];
+    }
 
     return [
       { label: 'To Do', value: stats.todo_tasks, className: 'todo' },
-      { label: 'In Progress', value: stats.in_progress_tasks, className: 'progress' },
+      {
+        label: 'In Progress',
+        value: stats.in_progress_tasks,
+        className: 'progress',
+      },
       { label: 'In Review', value: stats.review_tasks, className: 'review' },
       { label: 'Done', value: stats.done_tasks, className: 'done' },
     ];
@@ -61,11 +69,10 @@ export class TenantHomeComponent implements OnInit {
 
     const currentRole = this.role();
 
-    // Only organization admins and project managers
-    // are currently supported by this dashboard endpoint.
     if (
       currentRole !== 'ORG_ADMIN' &&
-      currentRole !== 'PROJECT_MANAGER'
+      currentRole !== 'PROJECT_MANAGER' &&
+      currentRole !== 'TEAM_MEMBER'
     ) {
       this.errorMessage.set(
         'Your account does not have access to this dashboard.',

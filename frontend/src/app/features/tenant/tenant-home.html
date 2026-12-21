@@ -3,7 +3,13 @@
 
   <div class="page-heading">
     <div>
-      @if (isProjectManager()) {
+      @if (isTeamMember()) {
+        <p class="eyebrow">MY TASKS OVERVIEW</p>
+        <h1>My Workspace Dashboard</h1>
+        <p class="page-description">
+          Track your assigned tasks and monitor your progress.
+        </p>
+      } @else if (isProjectManager()) {
         <p class="eyebrow">PROJECT OVERVIEW</p>
         <h1>My Workspace Dashboard</h1>
         <p class="page-description">
@@ -75,26 +81,32 @@
         </article>
       }
 
-      <article class="metric-card">
-        <div class="metric-top">
-          <span class="metric-label">Total Projects</span>
-          <span class="metric-icon green">P</span>
-        </div>
-        <div class="metric-value">{{ stats.total_projects }}</div>
-        <p class="metric-footer">
-          <span class="positive">{{ stats.active_projects }} active</span>
-          projects
-        </p>
-      </article>
+      @if (!isTeamMember()) {
+        <article class="metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Total Projects</span>
+            <span class="metric-icon green">P</span>
+          </div>
+          <div class="metric-value">{{ stats.total_projects }}</div>
+          <p class="metric-footer">
+            <span class="positive">{{ stats.active_projects }} active</span>
+            projects
+          </p>
+        </article>
+      }
 
       <article class="metric-card">
         <div class="metric-top">
-          <span class="metric-label">Total Tasks</span>
+          <span class="metric-label">
+            {{ isTeamMember() ? 'My Assigned Tasks' : 'Total Tasks' }}
+          </span>
           <span class="metric-icon orange">T</span>
         </div>
         <div class="metric-value">{{ stats.total_tasks }}</div>
         <p class="metric-footer">
-          @if (isProjectManager()) {
+          @if (isTeamMember()) {
+            Tasks assigned to you
+          } @else if (isProjectManager()) {
             Across your assigned projects
           } @else {
             Across your organization
@@ -104,20 +116,37 @@
 
       <article class="metric-card">
         <div class="metric-top">
-          <span class="metric-label">Overdue Tasks</span>
+          <span class="metric-label">
+            {{ isTeamMember() ? 'My Overdue Tasks' : 'Overdue Tasks' }}
+          </span>
           <span class="metric-icon red">!</span>
         </div>
         <div class="metric-value">{{ stats.overdue_tasks }}</div>
         <p class="metric-footer">Tasks requiring attention</p>
       </article>
 
+      @if (isTeamMember()) {
+        <article class="metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Completed Tasks</span>
+            <span class="metric-icon green">✓</span>
+          </div>
+          <div class="metric-value">{{ stats.done_tasks }}</div>
+          <p class="metric-footer">Tasks completed by you</p>
+        </article>
+      }
+
     </section>
 
     <section class="section-heading">
       <div>
-        <h2>Task progress</h2>
+        <h2>
+          {{ isTeamMember() ? 'My task progress' : 'Task progress' }}
+        </h2>
         <p>
-          @if (isProjectManager()) {
+          @if (isTeamMember()) {
+            Progress of tasks assigned directly to you.
+          } @else if (isProjectManager()) {
             Task distribution across your assigned projects.
           } @else {
             Current distribution of tasks by status.
@@ -137,7 +166,9 @@
           <div>
             <h3>Task status breakdown</h3>
             <p>
-              @if (isProjectManager()) {
+              @if (isTeamMember()) {
+                Your assigned task distribution
+              } @else if (isProjectManager()) {
                 Your assigned project tasks
               } @else {
                 Organization-wide task distribution
@@ -173,9 +204,9 @@
           </div>
         } @else {
           <div class="empty-state">
-            <h3>No tasks yet</h3>
+            <h3>No tasks assigned yet</h3>
             <p>
-              Task statistics will appear when tasks are created.
+              Your task statistics will appear when tasks are assigned.
             </p>
           </div>
         }
@@ -183,7 +214,9 @@
 
       <article class="summary-card">
         <h3>
-          @if (isProjectManager()) {
+          @if (isTeamMember()) {
+            My task summary
+          } @else if (isProjectManager()) {
             Project summary
           } @else {
             Organization summary
@@ -191,7 +224,9 @@
         </h3>
 
         <p>
-          @if (isProjectManager()) {
+          @if (isTeamMember()) {
+            An overview of your assigned work.
+          } @else if (isProjectManager()) {
             Overview of your managed projects.
           } @else {
             Current workspace statistics.
@@ -205,9 +240,26 @@
           </div>
         }
 
+        @if (!isTeamMember()) {
+          <div class="summary-row">
+            <span>Active projects</span>
+            <strong>{{ stats.active_projects }}</strong>
+          </div>
+        }
+
         <div class="summary-row">
-          <span>Active projects</span>
-          <strong>{{ stats.active_projects }}</strong>
+          <span>To Do</span>
+          <strong>{{ stats.todo_tasks }}</strong>
+        </div>
+
+        <div class="summary-row">
+          <span>In Progress</span>
+          <strong>{{ stats.in_progress_tasks }}</strong>
+        </div>
+
+        <div class="summary-row">
+          <span>In Review</span>
+          <strong>{{ stats.review_tasks }}</strong>
         </div>
 
         <div class="summary-row">

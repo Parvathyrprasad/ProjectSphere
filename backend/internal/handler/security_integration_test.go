@@ -366,6 +366,23 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 		c.Status(http.StatusOK)
 	})
 
+	// Dashboard API routes.
+	dashboardRepository := repository.NewDashboardRepository(client)
+	dashboardService := service.NewDashboardService(dashboardRepository)
+	dashboardHandler := NewDashboardHandler(dashboardService)
+
+	dashboardRoutes := router.Group("/api/v1/dashboard")
+	dashboardRoutes.Use(
+		middleware.Auth(client, integrationSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+			projectjwt.TeamMember,
+		),
+	)
+	dashboardRoutes.GET("", dashboardHandler.Tenant)
+
 	return router
 }
 

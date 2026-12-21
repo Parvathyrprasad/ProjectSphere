@@ -27,11 +27,8 @@ func NewDashboardService(
 func (s *DashboardService) SuperAdminDashboard(
 	ctx context.Context,
 ) (*repository.SuperAdminDashboardStats, error) {
-
 	if s.repository == nil {
-		return nil, fmt.Errorf(
-			"dashboard repository is not configured",
-		)
+		return nil, fmt.Errorf("dashboard repository is not configured")
 	}
 
 	stats, err := s.repository.SuperAdmin(ctx)
@@ -50,11 +47,8 @@ func (s *DashboardService) TenantDashboard(
 	ctx context.Context,
 	tenantID uuid.UUID,
 ) (*repository.TenantDashboardStats, error) {
-
 	if s.repository == nil {
-		return nil, fmt.Errorf(
-			"dashboard repository is not configured",
-		)
+		return nil, fmt.Errorf("dashboard repository is not configured")
 	}
 
 	if tenantID == uuid.Nil {
@@ -79,11 +73,8 @@ func (s *DashboardService) ProjectManagerDashboard(
 	tenantID uuid.UUID,
 	managerID uuid.UUID,
 ) (*repository.ProjectManagerDashboardStats, error) {
-
 	if s.repository == nil {
-		return nil, fmt.Errorf(
-			"dashboard repository is not configured",
-		)
+		return nil, fmt.Errorf("dashboard repository is not configured")
 	}
 
 	if tenantID == uuid.Nil {
@@ -102,6 +93,40 @@ func (s *DashboardService) ProjectManagerDashboard(
 	if err != nil {
 		return nil, fmt.Errorf(
 			"retrieving Project Manager dashboard: %w",
+			err,
+		)
+	}
+
+	return stats, nil
+}
+
+// TeamMemberDashboard retrieves statistics for tasks assigned
+// to one Team Member within their organization.
+func (s *DashboardService) TeamMemberDashboard(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	memberID uuid.UUID,
+) (*repository.TeamMemberDashboardStats, error) {
+	if s.repository == nil {
+		return nil, fmt.Errorf("dashboard repository is not configured")
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if memberID == uuid.Nil {
+		return nil, fmt.Errorf("valid Team Member ID is required")
+	}
+
+	stats, err := s.repository.TeamMember(
+		ctx,
+		tenantID,
+		memberID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"retrieving Team Member dashboard: %w",
 			err,
 		)
 	}

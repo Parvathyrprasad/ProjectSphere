@@ -63,6 +63,115 @@ type ProjectManagerDashboardStats struct {
 	OverdueTasks    int `json:"overdue_tasks"`
 }
 
+// TeamMemberDashboardStats contains statistics for tasks
+// assigned to one Team Member within their organization.
+type TeamMemberDashboardStats struct {
+	TotalTasks      int `json:"total_tasks"`
+	TodoTasks       int `json:"todo_tasks"`
+	InProgressTasks int `json:"in_progress_tasks"`
+	ReviewTasks     int `json:"review_tasks"`
+	DoneTasks       int `json:"done_tasks"`
+	OverdueTasks    int `json:"overdue_tasks"`
+}
+
+// TeamMember retrieves statistics only for tasks assigned
+// to one Team Member within the authenticated organization.
+func (r *DashboardRepository) TeamMember(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	memberID uuid.UUID,
+) (*TeamMemberDashboardStats, error) {
+	if r.client == nil {
+		return nil, fmt.Errorf(
+			"dashboard repository has no database client",
+		)
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if memberID == uuid.Nil {
+		return nil, fmt.Errorf("valid Team Member ID is required")
+	}
+
+	stats := &TeamMemberDashboardStats{}
+	var err error
+
+	// All queries are restricted to the authenticated tenant
+	// and tasks assigned to the authenticated Team Member.
+
+	stats.TotalTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned tasks: %w", err)
+	}
+
+	stats.TodoTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+			task.StatusEQ(task.StatusTODO),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned TODO tasks: %w", err)
+	}
+
+	stats.InProgressTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+			task.StatusEQ(task.StatusIN_PROGRESS),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned IN_PROGRESS tasks: %w", err)
+	}
+
+	stats.ReviewTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+			task.StatusEQ(task.StatusREVIEW),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned REVIEW tasks: %w", err)
+	}
+
+	stats.DoneTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+			task.StatusEQ(task.StatusDONE),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned DONE tasks: %w", err)
+	}
+
+	now := time.Now()
+
+	stats.OverdueTasks, err = r.client.Task.Query().
+		Where(
+			task.TenantIDEQ(tenantID),
+			task.AssigneeIDEQ(memberID),
+			task.DueDateLT(now),
+			task.StatusNEQ(task.StatusDONE),
+		).
+		Count(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("counting assigned overdue tasks: %w", err)
+	}
+
+	return stats, nil
+}
+
 // NewDashboardRepository creates a DashboardRepository.
 func NewDashboardRepository(client *ent.Client) *DashboardRepository {
 	return &DashboardRepository{

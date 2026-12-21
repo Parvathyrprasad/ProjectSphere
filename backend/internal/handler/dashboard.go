@@ -52,7 +52,8 @@ func (h *DashboardHandler) SuperAdmin(c *gin.Context) {
 // Tenant returns role-specific dashboard statistics.
 //
 // Organization Admins receive organization-wide statistics.
-// Project Managers receive statistics for their assigned projects.
+// Project Managers receive statistics for their managed projects.
+// Team Members receive statistics only for their assigned tasks.
 func (h *DashboardHandler) Tenant(c *gin.Context) {
 	if h.service == nil {
 		response.InternalServerError(c)
@@ -71,7 +72,6 @@ func (h *DashboardHandler) Tenant(c *gin.Context) {
 	var stats any
 
 	switch c.GetString("role") {
-
 	case "ORG_ADMIN":
 		stats, err = h.service.TenantDashboard(
 			c.Request.Context(),
@@ -92,6 +92,22 @@ func (h *DashboardHandler) Tenant(c *gin.Context) {
 			c.Request.Context(),
 			tenantID,
 			managerID,
+		)
+
+	case "TEAM_MEMBER":
+		memberID, identityErr := authenticatedUserID(c)
+		if identityErr != nil {
+			response.Unauthorized(
+				c,
+				"Invalid authenticated user identity",
+			)
+			return
+		}
+
+		stats, err = h.service.TeamMemberDashboard(
+			c.Request.Context(),
+			tenantID,
+			memberID,
 		)
 
 	default:

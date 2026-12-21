@@ -315,7 +315,8 @@ func run() error {
 	//
 	// Auth verifies the current user's identity.
 	// SupportAccess establishes the authorized tenant context.
-	// RequireRole restricts this dashboard to organization admins.
+	// RequireRole allows organization admins, project managers,
+	// and Team Members to access their role-specific dashboards.
 	dashboardRoutes := router.Group("/api/v1/dashboard")
 
 	dashboardRoutes.Use(
@@ -324,6 +325,7 @@ func run() error {
 		middleware.RequireRole(
 			"ORG_ADMIN",
 			"PROJECT_MANAGER",
+			"TEAM_MEMBER",
 		),
 	)
 

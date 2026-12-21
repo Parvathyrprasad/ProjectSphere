@@ -13,13 +13,11 @@ export interface SuperAdminDashboardStats {
 }
 
 export interface TenantDashboardStats {
-  // These fields are returned for ORG_ADMIN.
-  // They are omitted for PROJECT_MANAGER.
   total_users?: number;
   active_users?: number;
 
-  total_projects: number;
-  active_projects: number;
+  total_projects?: number;
+  active_projects?: number;
 
   total_tasks: number;
   todo_tasks: number;
@@ -31,8 +29,12 @@ export interface TenantDashboardStats {
 
 export interface ProjectManagerDashboardStats
   extends TenantDashboardStats {
-  // Statistics are limited to projects managed
-  // by the authenticated Project Manager.
+}
+
+export interface TeamMemberDashboardStats
+  extends TenantDashboardStats {
+  // Statistics are restricted to tasks assigned
+  // to the authenticated Team Member.
 }
 
 export interface SuperAdminDashboardResponse {
@@ -40,5 +42,8 @@ export interface SuperAdminDashboardResponse {
 }
 
 export interface TenantDashboardResponse {
-  dashboard: TenantDashboardStats | ProjectManagerDashboardStats;
+  dashboard:
+    | TenantDashboardStats
+    | ProjectManagerDashboardStats
+    | TeamMemberDashboardStats;
 }
