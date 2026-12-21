@@ -1,3 +1,4 @@
+
 <div class="tasks-page">
 
   <!-- Page header -->
@@ -413,6 +414,7 @@
           <select
             id="task-project"
             formControlName="project_id"
+            (change)="onProjectChanged()"
           >
             <option value="">Select a project</option>
 
@@ -439,6 +441,7 @@
           }
         </div>
 
+        <!-- Organization Admin assignment -->
         @if (isOrgAdmin()) {
           <div class="form-group">
             <label for="task-assignee">Assign to</label>
@@ -458,16 +461,62 @@
             </select>
 
             <span class="field-hint">
-              The selected user must be a member of this project.
+              The selected user must be an active member of this project.
             </span>
           </div>
-        } @else if (editingTaskId()) {
+        }
+
+        <!-- Project Manager assignment -->
+        @else if (isProjectManager()) {
           <div class="form-group">
-            <label>Assignment</label>
-            <p class="field-hint">
-              Existing task assignment will be preserved.
-              Only an Organization Admin can change the assignment here.
-            </p>
+            <label for="task-assignee">Assign to project member</label>
+
+            @if (!taskForm.controls.project_id.value) {
+              <p class="field-hint">
+                Select a project first to load its active Team Members.
+              </p>
+            }
+
+            @else if (projectMembersLoading()) {
+              <p class="field-hint" role="status">
+                Loading project members...
+              </p>
+            }
+
+            @else if (projectMembersError()) {
+              <p class="field-error" role="alert">
+                {{ projectMembersError() }}
+              </p>
+            }
+
+            @else {
+              <select
+                id="task-assignee"
+                formControlName="assignee_id"
+              >
+                <option value="">Unassigned</option>
+
+                @for (member of projectMembers(); track member.user_id) {
+                  <option [value]="member.user_id">
+                    {{ member.user?.full_name ?? 'Team Member' }}
+                    ({{ member.user?.email ?? 'No email available' }})
+                  </option>
+                }
+              </select>
+
+              @if (projectMembers().length === 0) {
+                <span class="field-hint">
+                  No active Team Members are assigned to this project yet.
+                  Add project members before assigning tasks.
+                </span>
+              }
+
+              @else {
+                <span class="field-hint">
+                  Only active Team Members assigned to the selected project are available.
+                </span>
+              }
+            }
           </div>
         }
 

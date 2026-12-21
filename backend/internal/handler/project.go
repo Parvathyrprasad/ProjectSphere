@@ -722,6 +722,7 @@ func (h *ProjectHandler) ListMembers(c *gin.Context) {
 			"project_id", projectID,
 			"tenant_id", tenantID,
 		)
+
 		response.InternalServerError(c)
 		return
 	}
@@ -743,6 +744,7 @@ func (h *ProjectHandler) ListMembers(c *gin.Context) {
 				"full_name": member.Edges.User.FullName,
 				"email":     member.Edges.User.Email,
 				"role":      member.Edges.User.Role,
+				"is_active": member.Edges.User.IsActive,
 			}
 		}
 

@@ -1,3 +1,4 @@
+
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
@@ -23,7 +24,7 @@ import {
   TaskStatus,
   UpdateTaskRequest,
 } from '../../../core/models/task.model';
-import { Project } from '../../../core/models/project.model';
+import { Project, ProjectMember } from '../../../core/models/project.model';
 import { OrganizationUser } from '../../../core/models/user.model';
 
 import { AuthService } from '../../../core/services/auth.service';
@@ -58,6 +59,15 @@ export class TaskManagementComponent implements OnInit {
   readonly tasks = signal<ProjectTask[]>([]);
   readonly projects = signal<Project[]>([]);
   readonly users = signal<OrganizationUser[]>([]);
+
+  // Active Team Members available for assignment in the selected project.
+  readonly projectMembers = signal<ProjectMember[]>([]);
+  readonly projectMembersLoading = signal(false);
+  readonly projectMembersError = signal('');
+
+  // Cache member names so Project Managers can see task assignees in the table.
+  readonly projectMemberNames = signal<Record<string, string>>({});
+  private readonly projectsWithCachedMembers = new Set<string>();
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -195,6 +205,7 @@ export class TaskManagementComponent implements OnInit {
       .subscribe({
         next: (response) => {
           this.tasks.set(response.tasks);
+          this.loadProjectMemberNamesForTasks(response.tasks);
           this.total.set(response.total);
           this.page.set(response.page);
           this.loading.set(false);
@@ -251,6 +262,110 @@ export class TaskManagementComponent implements OnInit {
       });
   }
 
+  // Load member names for projects represented on the current task page.
+  // This avoids using the organization-wide Users endpoint for Project Managers.
+  private loadProjectMemberNamesForTasks(tasks: ProjectTask[]): void {
+    if (!this.isProjectManager()) {
+      return;
+    }
+
+    const projectIds = [...new Set(tasks.map((task) => task.project_id))];
+
+    for (const projectId of projectIds) {
+      if (this.projectsWithCachedMembers.has(projectId)) {
+        continue;
+      }
+
+      this.projectsWithCachedMembers.add(projectId);
+
+      this.projectService.getProjectMembers(projectId).subscribe({
+        next: (response) => {
+          this.cacheProjectMemberNames(response.members);
+        },
+        error: () => {
+          // Allow a later task reload to retry this lookup.
+          this.projectsWithCachedMembers.delete(projectId);
+        },
+      });
+    }
+  }
+
+  private cacheProjectMemberNames(members: ProjectMember[]): void {
+    const names = { ...this.projectMemberNames() };
+
+    for (const member of members) {
+      if (member.user?.full_name) {
+        names[member.user_id] = member.user.full_name;
+      }
+    }
+
+    this.projectMemberNames.set(names);
+  }
+
+  // Retrieve active Team Members for the selected project.
+  private loadProjectMembers(projectId: string): void {
+    this.projectMembers.set([]);
+    this.projectMembersError.set('');
+
+    if (!projectId) {
+      this.projectMembersLoading.set(false);
+      return;
+    }
+
+    this.projectMembersLoading.set(true);
+
+    this.projectService.getProjectMembers(projectId).subscribe({
+      next: (response) => {
+        this.cacheProjectMemberNames(response.members);
+        this.projectsWithCachedMembers.add(projectId);
+
+        // Ignore stale responses after another project is selected or the
+        // form is closed/reset.
+        if (this.taskForm.controls.project_id.value !== projectId) {
+          return;
+        }
+
+        const activeTeamMembers = response.members.filter(
+          (member) =>
+            member.user?.is_active === true &&
+            member.user?.role === 'TEAM_MEMBER',
+        );
+
+        this.projectMembers.set(activeTeamMembers);
+        this.projectMembersLoading.set(false);
+      },
+      error: (error: unknown) => {
+        if (this.taskForm.controls.project_id.value !== projectId) {
+          return;
+        }
+
+        this.projectMembers.set([]);
+        this.projectMembersLoading.set(false);
+        this.projectMembersError.set(
+          this.getErrorMessage(
+            error,
+            'Unable to load members for this project.',
+          ),
+        );
+      },
+    });
+  }
+
+  // Load the member list whenever a Project Manager changes the project.
+  onProjectChanged(): void {
+    const projectId = this.taskForm.controls.project_id.value;
+
+    this.taskForm.controls.assignee_id.setValue('');
+    this.projectMembers.set([]);
+    this.projectMembersError.set('');
+
+    if (this.isProjectManager() && projectId) {
+      this.loadProjectMembers(projectId);
+    } else {
+      this.projectMembersLoading.set(false);
+    }
+  }
+
   projectName(projectId: string): string {
     return (
       this.projects().find((project) => project.id === projectId)?.name ??
@@ -265,6 +380,7 @@ export class TaskManagementComponent implements OnInit {
 
     return (
       this.users().find((user) => user.id === task.assignee_id)?.full_name ??
+      this.projectMemberNames()[task.assignee_id] ??
       'Assigned user'
     );
   }
@@ -333,6 +449,9 @@ export class TaskManagementComponent implements OnInit {
     this.editingTaskId.set(null);
     this.emptyForm();
     this.taskForm.controls.project_id.enable();
+    this.projectMembers.set([]);
+    this.projectMembersLoading.set(false);
+    this.projectMembersError.set('');
 
     this.errorMessage.set('');
     this.showFormModal.set(true);
@@ -360,6 +479,10 @@ export class TaskManagementComponent implements OnInit {
     // Project cannot be changed through the current update API.
     this.taskForm.controls.project_id.disable();
 
+    if (this.isProjectManager()) {
+      this.loadProjectMembers(task.project_id);
+    }
+
     this.errorMessage.set('');
     this.showFormModal.set(true);
   }
@@ -373,6 +496,9 @@ export class TaskManagementComponent implements OnInit {
     this.editingTaskId.set(null);
     this.taskForm.controls.project_id.enable();
     this.emptyForm();
+    this.projectMembers.set([]);
+    this.projectMembersLoading.set(false);
+    this.projectMembersError.set('');
   }
 
   private toISOStringDate(value: string): string | null {
@@ -415,6 +541,32 @@ export class TaskManagementComponent implements OnInit {
     const assigneeId = form.assignee_id.trim() || null;
     const dueDate = this.toISOStringDate(form.due_date);
 
+    // Do not submit a Project Manager assignment until the selected project's
+    // active Team Members have been loaded and the assignee has been verified.
+    // The backend performs the authoritative tenant/activity/membership checks.
+    if (this.isProjectManager() && assigneeId) {
+      if (this.projectMembersLoading()) {
+        this.errorMessage.set('Wait until project members finish loading.');
+        return;
+      }
+
+      if (this.projectMembersError()) {
+        this.errorMessage.set(
+          'Project members could not be verified. Close and reopen the form, then try again.',
+        );
+        return;
+      }
+
+      if (
+        !this.projectMembers().some((member) => member.user_id === assigneeId)
+      ) {
+        this.errorMessage.set(
+          'Select an active Team Member assigned to this project.',
+        );
+        return;
+      }
+    }
+
     this.saving.set(true);
 
     const taskId = this.editingTaskId();
@@ -423,9 +575,10 @@ export class TaskManagementComponent implements OnInit {
       const request: UpdateTaskRequest = {
         title,
         description,
-        assignee_id: this.isOrgAdmin()
-          ? assigneeId
-          : this.getExistingAssigneeId(taskId),
+        assignee_id:
+          this.isOrgAdmin() || this.isProjectManager()
+            ? assigneeId
+            : this.getExistingAssigneeId(taskId),
         status: form.status,
         priority: form.priority,
         due_date: dueDate,
@@ -442,7 +595,10 @@ export class TaskManagementComponent implements OnInit {
     } else {
       const request: CreateTaskRequest = {
         project_id: form.project_id,
-        assignee_id: this.isOrgAdmin() ? assigneeId : null,
+        assignee_id:
+          this.isOrgAdmin() || this.isProjectManager()
+            ? assigneeId
+            : null,
         title,
         description,
         status: form.status,
@@ -474,6 +630,9 @@ export class TaskManagementComponent implements OnInit {
     this.editingTaskId.set(null);
     this.taskForm.controls.project_id.enable();
     this.emptyForm();
+    this.projectMembers.set([]);
+    this.projectMembersLoading.set(false);
+    this.projectMembersError.set('');
 
     this.successMessage.set(message);
     this.page.set(1);

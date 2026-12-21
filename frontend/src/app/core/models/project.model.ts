@@ -80,13 +80,16 @@ export interface ProjectListParams {
   page_size?: number;
 }
 
+// User information returned with a project membership.
 export interface ProjectMemberUser {
   id: string;
   full_name: string;
   email: string;
   role: string;
+  is_active: boolean;
 }
 
+// A user's membership in a project.
 export interface ProjectMember {
   id: string;
   project_id: string;
@@ -96,11 +99,13 @@ export interface ProjectMember {
   user?: ProjectMemberUser | null;
 }
 
+// Response returned when listing project members.
 export interface ProjectMemberListResponse {
   members: ProjectMember[];
   total: number;
 }
 
+// Request to add a member to a project.
 export interface AddProjectMemberRequest {
   user_id: string;
 }
