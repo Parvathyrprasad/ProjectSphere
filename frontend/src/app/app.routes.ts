@@ -2,7 +2,6 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
-import { roleGuard } from './core/guards/role.guard';
 import { UserRole } from './core/models/auth.model';
 
 export const routes: Routes = [
@@ -18,7 +17,7 @@ export const routes: Routes = [
   // Super Admin workspace
   {
     path: 'admin',
-    canActivate: [authGuard, roleGuard],
+    canActivate: [authGuard],
     data: {
       roles: ['SUPER_ADMIN'] satisfies UserRole[],
     },
@@ -31,7 +30,7 @@ export const routes: Routes = [
   // Tenant workspace
   {
     path: 'app',
-    canActivate: [authGuard, roleGuard],
+    canActivate: [authGuard],
     data: {
       roles: [
         'ORG_ADMIN',

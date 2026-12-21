@@ -751,3 +751,125 @@ func TestIntegrationDatabaseGuardRejectsWrongDatabase(t *testing.T) {
 		))
 	}
 }
+
+// Gap 8: Authentication middleware security regression tests.
+
+func TestAuthRejectsInactiveUserWithExistingToken(t *testing.T) {
+	env := newSecurityTestEnv(t)
+
+	token := tokenForUser(t, env.memberA, env.tenantA.ID.String())
+
+	_, err := env.client.User.UpdateOneID(env.memberA.ID).
+		SetIsActive(false).
+		Save(context.Background())
+	if err != nil {
+		t.Fatalf("deactivate test user: %v", err)
+	}
+
+	recorder := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		"/api/v1/projects",
+		token,
+		"",
+		nil,
+	)
+
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf(
+			"expected inactive user to receive 403, got %d: %s",
+			recorder.Code,
+			recorder.Body.String(),
+		)
+	}
+}
+
+func TestAuthRejectsTokenWhenUserRoleChanges(t *testing.T) {
+	env := newSecurityTestEnv(t)
+
+	// Issue a token while the account is an Organization Admin.
+	token := tokenForUser(t, env.adminA, env.tenantA.ID.String())
+
+	// Change the persisted role after token issuance.
+	_, err := env.client.User.UpdateOneID(env.adminA.ID).
+		SetRole(user.Role(projectjwt.ProjectManager)).
+		Save(context.Background())
+	if err != nil {
+		t.Fatalf("change test user's role: %v", err)
+	}
+
+	recorder := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		"/api/v1/projects",
+		token,
+		"",
+		nil,
+	)
+
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf(
+			"expected stale role token to receive 401, got %d: %s",
+			recorder.Code,
+			recorder.Body.String(),
+		)
+	}
+}
+
+func TestAuthRejectsTokenWithMismatchedTenant(t *testing.T) {
+	env := newSecurityTestEnv(t)
+
+	// The user belongs to Tenant A, but the signed token claims Tenant B.
+	token := tokenForUser(t, env.adminA, env.tenantB.ID.String())
+
+	recorder := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		"/api/v1/projects",
+		token,
+		"",
+		nil,
+	)
+
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf(
+			"expected mismatched tenant token to receive 401, got %d: %s",
+			recorder.Code,
+			recorder.Body.String(),
+		)
+	}
+}
+
+func TestAuthRejectsUsersFromInactiveOrganization(t *testing.T) {
+	env := newSecurityTestEnv(t)
+
+	token := tokenForUser(t, env.adminA, env.tenantA.ID.String())
+
+	_, err := env.client.Tenant.UpdateOneID(env.tenantA.ID).
+		SetStatus(tenant.Status("INACTIVE")).
+		Save(context.Background())
+	if err != nil {
+		t.Fatalf("deactivate test organization: %v", err)
+	}
+
+	recorder := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		"/api/v1/projects",
+		token,
+		"",
+		nil,
+	)
+
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf(
+			"expected inactive organization user to receive 403, got %d: %s",
+			recorder.Code,
+			recorder.Body.String(),
+		)
+	}
+}

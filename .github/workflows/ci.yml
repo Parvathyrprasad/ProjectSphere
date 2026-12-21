@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -70,6 +70,14 @@ jobs:
       - name: Run Angular tests
         working-directory: frontend
         run: npx ng test --watch=false
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install chromium --with-deps
+
+      - name: Run Playwright E2E tests
+        working-directory: frontend
+        run: npm run e2e -- --workers=1
 
   docker:
     runs-on: ubuntu-latest
