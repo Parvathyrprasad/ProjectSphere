@@ -1,3 +1,4 @@
+
 import { Routes } from '@angular/router';
 
 import { roleGuard } from '../../core/guards/role.guard';
@@ -22,6 +23,18 @@ export const TENANT_ROUTES: Routes = [
             (m) => m.TenantHomeComponent,
           ),
         title: 'Tenant Dashboard | ProjectSphere',
+      },
+      {
+        path: 'organization-profile',
+        canActivate: [roleGuard],
+        data: {
+          roles: ['ORG_ADMIN'],
+        },
+        loadComponent: () =>
+          import('./organization-profile/organization-profile').then(
+            (m) => m.OrganizationProfileComponent,
+          ),
+        title: 'Organization Profile | ProjectSphere',
       },
       {
         path: 'projects',

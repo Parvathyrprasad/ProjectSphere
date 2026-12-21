@@ -6,13 +6,18 @@ import { Observable } from 'rxjs';
 import {
   CreateTenantRequest,
   CreateTenantResponse,
+  OrganizationProfileResponse,
   TenantListParams,
   TenantListResponse,
   TenantStatus,
+  UpdateOrganizationProfileRequest,
+  UpdateOrganizationProfileResponse,
   UpdateTenantStatusResponse,
 } from '../models/tenant.model';
 
 const API_URL = 'http://localhost:8080/api/v1/admin/tenants';
+const ORGANIZATION_PROFILE_API_URL =
+  'http://localhost:8080/api/v1/organization/profile';
 
 @Injectable({
   providedIn: 'root',
@@ -60,6 +65,23 @@ export class TenantService {
     return this.http.patch<UpdateTenantStatusResponse>(
       `${API_URL}/${encodeURIComponent(tenantId)}/status`,
       { status },
+    );
+  }
+
+  // Retrieve the authenticated organization's profile.
+  getMyOrganizationProfile(): Observable<OrganizationProfileResponse> {
+    return this.http.get<OrganizationProfileResponse>(
+      ORGANIZATION_PROFILE_API_URL,
+    );
+  }
+
+  // Update the authenticated organization's name and contact email.
+  updateMyOrganizationProfile(
+    request: UpdateOrganizationProfileRequest,
+  ): Observable<UpdateOrganizationProfileResponse> {
+    return this.http.put<UpdateOrganizationProfileResponse>(
+      ORGANIZATION_PROFILE_API_URL,
+      request,
     );
   }
 }

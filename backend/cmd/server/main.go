@@ -345,6 +345,28 @@ func run() error {
 		projectService,
 	)
 
+	// Organization profile routes.
+	// Only authenticated Organization Admins can access their profile.
+	organizationRoutes := router.Group("/api/v1/organization")
+
+	organizationRoutes.Use(
+		middleware.Auth(client, cfg.JWTSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole("ORG_ADMIN"),
+	)
+
+	organizationRoutes.GET(
+		"/profile",
+		tenantHandler.GetMyProfile,
+	)
+
+	organizationRoutes.PUT(
+		"/profile",
+		tenantHandler.UpdateMyProfile,
+	)
+
+	// Tenant audit logs are limited to the authenticated tenant.
+
 	// 14. Register authenticated Project API routes.
 	//
 	// Auth verifies the user's JWT and current database identity.

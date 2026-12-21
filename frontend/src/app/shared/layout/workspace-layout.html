@@ -123,6 +123,20 @@
         </a>
       }
 
+         <!-- Organization Profile: Organization Admin only -->
+        @if (isOrgAdmin()) {
+         <a
+         class="nav-link"
+         routerLink="/app/organization-profile"
+        routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            (click)="closeSidebar()"
+         >
+    <span class="nav-icon">O</span>
+    <span>Organization Profile</span>
+  </a>
+}
+
       <!-- Tenant Audit Logs: Organization Admin only -->
       @if (isOrgAdmin()) {
         <a

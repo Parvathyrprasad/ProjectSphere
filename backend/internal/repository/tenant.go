@@ -11,6 +11,7 @@ import (
 
 	"github.com/projectsphere/backend/ent"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 var (
@@ -19,9 +20,17 @@ var (
 	ErrInvalidTenantStatus = errors.New(
 		"tenant status must be ACTIVE or INACTIVE",
 	)
+
+	ErrInvalidTenantProfile = errors.New(
+		"tenant name and valid contact email are required",
+	)
+
+	ErrTenantActorNotAuthorized = errors.New(
+		"actor is not an active organization admin of this tenant",
+	)
 )
 
-// TenantRepository handles platform-level tenant database operations.
+// TenantRepository handles tenant database operations.
 type TenantRepository struct {
 	client *ent.Client
 }
@@ -49,6 +58,15 @@ type TenantStatusUpdateParams struct {
 	Status   string
 }
 
+// TenantProfileUpdateParams contains the data required
+// to update an organization's editable profile fields.
+type TenantProfileUpdateParams struct {
+	ActorID      uuid.UUID
+	TenantID     uuid.UUID
+	Name         string
+	ContactEmail string
+}
+
 // NewTenantRepository creates a new TenantRepository.
 func NewTenantRepository(client *ent.Client) *TenantRepository {
 	return &TenantRepository{
@@ -61,7 +79,6 @@ func (r *TenantRepository) List(
 	ctx context.Context,
 	params TenantListParams,
 ) ([]*ent.Tenant, int, error) {
-
 	if r.client == nil {
 		return nil, 0, fmt.Errorf(
 			"tenant repository has no database client",
@@ -94,7 +111,6 @@ func (r *TenantRepository) List(
 
 	// Search across organization name, contact email and slug.
 	if search != "" {
-
 		searchPredicate := tenant.Or(
 			tenant.NameContainsFold(search),
 			tenant.ContactEmailContainsFold(search),
@@ -107,7 +123,6 @@ func (r *TenantRepository) List(
 
 	// Apply the selected status filter.
 	if statusValue != "" {
-
 		if statusValue != "ACTIVE" &&
 			statusValue != "INACTIVE" {
 			return nil, 0, ErrInvalidTenantStatus
@@ -124,7 +139,7 @@ func (r *TenantRepository) List(
 		)
 	}
 
-	// Count all records matching the search and status filters.
+	// Count records matching the filters.
 	total, err := countQuery.Count(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf(
@@ -136,8 +151,7 @@ func (r *TenantRepository) List(
 	// Calculate pagination offset.
 	offset := (params.Page - 1) * params.PageSize
 
-	// Retrieve the matching tenant records.
-	// Newest organizations appear first.
+	// Retrieve matching tenants, newest first.
 	tenants, err := listQuery.
 		Order(tenant.ByCreatedAt(sql.OrderDesc())).
 		Limit(params.PageSize).
@@ -159,11 +173,8 @@ func (r *TenantRepository) Create(
 	ctx context.Context,
 	params TenantCreateParams,
 ) (*ent.Tenant, error) {
-
 	if r.client == nil {
-		return nil, fmt.Errorf(
-			"tenant repository has no database client",
-		)
+		return nil, fmt.Errorf("tenant repository has no database client")
 	}
 
 	if params.ActorID == uuid.Nil {
@@ -180,7 +191,6 @@ func (r *TenantRepository) Create(
 	if params.Name == "" ||
 		params.Slug == "" ||
 		params.ContactEmail == "" {
-
 		return nil, fmt.Errorf(
 			"name, slug and contact email are required",
 		)
@@ -251,7 +261,6 @@ func (r *TenantRepository) UpdateStatus(
 	ctx context.Context,
 	params TenantStatusUpdateParams,
 ) (*ent.Tenant, error) {
-
 	if r.client == nil {
 		return nil, fmt.Errorf(
 			"tenant repository has no database client",
@@ -260,7 +269,6 @@ func (r *TenantRepository) UpdateStatus(
 
 	if params.ActorID == uuid.Nil ||
 		params.TenantID == uuid.Nil {
-
 		return nil, fmt.Errorf(
 			"valid actor and tenant IDs are required",
 		)
@@ -273,7 +281,6 @@ func (r *TenantRepository) UpdateStatus(
 
 	if params.Status != "ACTIVE" &&
 		params.Status != "INACTIVE" {
-
 		return nil, ErrInvalidTenantStatus
 	}
 
@@ -308,7 +315,7 @@ func (r *TenantRepository) UpdateStatus(
 
 	oldStatus := string(existingTenant.Status)
 
-	// Avoid creating unnecessary audit events.
+	// Avoid unnecessary audit events.
 	if oldStatus == params.Status {
 		return existingTenant, nil
 	}
@@ -357,6 +364,173 @@ func (r *TenantRepository) UpdateStatus(
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(
 			"committing tenant status transaction: %w",
+			err,
+		)
+	}
+
+	return updatedTenant, nil
+}
+
+// GetProfile retrieves an organization's profile using its authenticated tenant ID.
+func (r *TenantRepository) GetProfile(
+	ctx context.Context,
+	tenantID uuid.UUID,
+) (*ent.Tenant, error) {
+	if r.client == nil {
+		return nil, fmt.Errorf(
+			"tenant repository has no database client",
+		)
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	result, err := r.client.Tenant.Query().
+		Where(tenant.ID(tenantID)).
+		Only(ctx)
+
+	if ent.IsNotFound(err) {
+		return nil, ErrTenantNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"retrieving organization profile: %w",
+			err,
+		)
+	}
+
+	return result, nil
+}
+
+// UpdateProfile updates an organization's editable profile fields
+// and records the change in the same database transaction.
+func (r *TenantRepository) UpdateProfile(
+	ctx context.Context,
+	params TenantProfileUpdateParams,
+) (*ent.Tenant, error) {
+	if r.client == nil {
+		return nil, fmt.Errorf(
+			"tenant repository has no database client",
+		)
+	}
+
+	if params.ActorID == uuid.Nil ||
+		params.TenantID == uuid.Nil {
+		return nil, fmt.Errorf(
+			"valid actor and tenant IDs are required",
+		)
+	}
+
+	// Normalize input.
+	params.Name = strings.TrimSpace(params.Name)
+	params.ContactEmail = strings.ToLower(
+		strings.TrimSpace(params.ContactEmail),
+	)
+
+	if params.Name == "" ||
+		params.ContactEmail == "" {
+		return nil, ErrInvalidTenantProfile
+	}
+
+	// Begin transaction.
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"starting organization profile transaction: %w",
+			err,
+		)
+	}
+
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	// Retrieve only the tenant selected by the authenticated context.
+	existingTenant, err := tx.Tenant.Query().
+		Where(tenant.ID(params.TenantID)).
+		Only(ctx)
+
+	if ent.IsNotFound(err) {
+		return nil, ErrTenantNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"retrieving organization before profile update: %w",
+			err,
+		)
+	}
+
+	// Verify that the actor is an active Organization Admin
+	// belonging to the same tenant.
+	_, err = tx.User.Query().
+		Where(
+			user.ID(params.ActorID),
+			user.TenantIDEQ(params.TenantID),
+			user.RoleEQ(user.RoleORG_ADMIN),
+			user.IsActiveEQ(true),
+		).
+		Only(ctx)
+
+	if ent.IsNotFound(err) {
+		return nil, ErrTenantActorNotAuthorized
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"validating organization admin: %w",
+			err,
+		)
+	}
+
+	// Avoid unnecessary updates and audit records.
+	if existingTenant.Name == params.Name &&
+		existingTenant.ContactEmail == params.ContactEmail {
+		return existingTenant, nil
+	}
+
+	// Update only the editable fields.
+	// Slug and status remain unchanged.
+	updatedTenant, err := tx.Tenant.UpdateOneID(params.TenantID).
+		SetName(params.Name).
+		SetContactEmail(params.ContactEmail).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"updating organization profile: %w",
+			err,
+		)
+	}
+
+	// Record a tenant-scoped audit event.
+	_, err = tx.AuditLog.Create().
+		SetTenantID(params.TenantID).
+		SetActorID(params.ActorID).
+		SetAction("tenant_profile_updated").
+		SetEntityType("tenant").
+		SetEntityID(updatedTenant.ID.String()).
+		SetMetadata(map[string]interface{}{
+			"previous_name":          existingTenant.Name,
+			"new_name":               updatedTenant.Name,
+			"previous_contact_email": existingTenant.ContactEmail,
+			"new_contact_email":      updatedTenant.ContactEmail,
+		}).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"creating organization profile audit log: %w",
+			err,
+		)
+	}
+
+	// Commit profile update and audit event together.
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf(
+			"committing organization profile update: %w",
 			err,
 		)
 	}

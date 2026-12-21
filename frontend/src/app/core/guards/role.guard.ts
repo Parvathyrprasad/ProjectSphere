@@ -1,8 +1,9 @@
 
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 
-import { UserRole } from '../models/auth.model';
+import { UserRole, AuthUser } from '../models/auth.model';
 import { AuthService } from '../services/auth.service';
 
 export const roleGuard: CanActivateFn = (route) => {
@@ -10,27 +11,44 @@ export const roleGuard: CanActivateFn = (route) => {
   const router = inject(Router);
 
   const allowedRoles = route.data['roles'] as UserRole[] | undefined;
-  const currentUser = authService.user();
 
-  if (!currentUser) {
+  // No saved token means the user must log in.
+  if (!authService.accessToken()) {
     return router.createUrlTree(['/login']);
   }
 
-  // No role restriction configured.
-  if (!allowedRoles?.length) {
-    return true;
+  // Check permissions only after the user is available.
+  const checkRole = (currentUser: AuthUser) => {
+    if (!allowedRoles?.length) {
+      return true;
+    }
+
+    if (allowedRoles.includes(currentUser.role)) {
+      return true;
+    }
+
+    const homeRoute =
+      currentUser.role === 'SUPER_ADMIN'
+        ? '/admin'
+        : '/app/dashboard';
+
+    return router.createUrlTree([homeRoute]);
+  };
+
+  // User is already restored.
+  const currentUser = authService.user();
+
+  if (currentUser) {
+    return checkRole(currentUser);
   }
 
-  // Allow users with an authorized role.
-  if (allowedRoles.includes(currentUser.role)) {
-    return true;
-  }
+  // Wait for user restoration before checking permissions.
+  return authService.getCurrentUser().pipe(
+    map((user) => checkRole(user)),
+    catchError(() => {
+      authService.clearSession();
 
-  // Redirect unauthorized users to their own workspace.
-  const homeRoute =
-    currentUser.role === 'SUPER_ADMIN'
-      ? '/admin'
-      : '/app/dashboard';
-
-  return router.createUrlTree([homeRoute]);
+      return of(router.createUrlTree(['/login']));
+    }),
+  );
 };

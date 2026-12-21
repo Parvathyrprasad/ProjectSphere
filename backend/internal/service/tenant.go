@@ -55,9 +55,7 @@ func (s *TenantService) List(
 	if params.Status != "" &&
 		params.Status != "ACTIVE" &&
 		params.Status != "INACTIVE" {
-		return nil, fmt.Errorf(
-			"status must be ACTIVE or INACTIVE",
-		)
+		return nil, fmt.Errorf("status must be ACTIVE or INACTIVE")
 	}
 
 	if params.Page < 1 {
@@ -166,6 +164,68 @@ func (s *TenantService) UpdateStatus(
 	updatedTenant, err := s.repository.UpdateStatus(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("updating tenant status: %w", err)
+	}
+
+	return updatedTenant, nil
+}
+
+// GetProfile retrieves the authenticated organization's profile.
+func (s *TenantService) GetProfile(
+	ctx context.Context,
+	tenantID uuid.UUID,
+) (*ent.Tenant, error) {
+
+	if s.repository == nil {
+		return nil, fmt.Errorf("tenant repository is not configured")
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	tenant, err := s.repository.GetProfile(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("getting organization profile: %w", err)
+	}
+
+	return tenant, nil
+}
+
+// UpdateProfile validates and updates an organization's profile.
+func (s *TenantService) UpdateProfile(
+	ctx context.Context,
+	params repository.TenantProfileUpdateParams,
+) (*ent.Tenant, error) {
+
+	if s.repository == nil {
+		return nil, fmt.Errorf("tenant repository is not configured")
+	}
+
+	if params.ActorID == uuid.Nil {
+		return nil, fmt.Errorf("valid organization admin ID is required")
+	}
+
+	if params.TenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	params.Name = strings.TrimSpace(params.Name)
+	params.ContactEmail = strings.ToLower(
+		strings.TrimSpace(params.ContactEmail),
+	)
+
+	if params.Name == "" || params.ContactEmail == "" {
+		return nil, repository.ErrInvalidTenantProfile
+	}
+
+	parsedEmail, err := mail.ParseAddress(params.ContactEmail)
+	if err != nil || parsedEmail.Address != params.ContactEmail {
+		return nil, repository.ErrInvalidTenantProfile
+	}
+
+	updatedTenant, err := s.repository.UpdateProfile(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("updating organization profile: %w", err)
 	}
 
 	return updatedTenant, nil

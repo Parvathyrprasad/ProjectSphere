@@ -44,3 +44,18 @@ export interface TenantListParams {
   page?: number;
   page_size?: number;
 }
+
+// Organization Profile
+export interface OrganizationProfileResponse {
+  tenant: Tenant;
+}
+
+export interface UpdateOrganizationProfileRequest {
+  name: string;
+  contact_email: string;
+}
+
+export interface UpdateOrganizationProfileResponse {
+  message: string;
+  tenant: Tenant;
+}

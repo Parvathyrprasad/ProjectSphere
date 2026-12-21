@@ -16,7 +16,7 @@ import (
 	"github.com/projectsphere/backend/internal/service"
 )
 
-// TenantHandler handles Super Admin tenant management requests.
+// TenantHandler handles tenant management and organization profile requests.
 type TenantHandler struct {
 	service *service.TenantService
 }
@@ -38,6 +38,12 @@ type createTenantRequest struct {
 // updateTenantStatusRequest represents a tenant status update.
 type updateTenantStatusRequest struct {
 	Status string `json:"status" binding:"required,oneof=ACTIVE INACTIVE"`
+}
+
+// updateTenantProfileRequest represents an organization profile update.
+type updateTenantProfileRequest struct {
+	Name         string `json:"name" binding:"required"`
+	ContactEmail string `json:"contact_email" binding:"required,email"`
 }
 
 // parseTenantListParams reads tenant listing filters and pagination.
@@ -280,6 +286,167 @@ func (h *TenantHandler) UpdateStatus(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Tenant status updated successfully",
+		"tenant":  dto.ToTenantResponse(updatedTenant),
+	})
+}
+
+// GetMyProfile retrieves the authenticated organization's profile.
+//
+// @Summary Get organization profile
+// @Description Retrieves the profile of the authenticated organization.
+// @Tags organization
+// @Security BearerAuth
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} response.ErrorEnvelope
+// @Failure 403 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Failure 500 {object} response.ErrorEnvelope
+// @Router /organization/profile [get]
+func (h *TenantHandler) GetMyProfile(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.WriteError(
+			c,
+			http.StatusForbidden,
+			"FORBIDDEN",
+			"Valid organization context is required",
+		)
+		return
+	}
+
+	organization, err := h.service.GetProfile(
+		c.Request.Context(),
+		tenantID,
+	)
+
+	if err != nil {
+		if errors.Is(err, repository.ErrTenantNotFound) {
+			response.NotFound(c, "Organization not found")
+			return
+		}
+
+		slog.Error(
+			"getting organization profile failed",
+			"error", err,
+			"tenant_id", tenantID,
+		)
+
+		response.InternalServerError(c)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"tenant": dto.ToTenantResponse(organization),
+	})
+}
+
+// UpdateMyProfile updates the authenticated organization's profile.
+//
+// @Summary Update organization profile
+// @Description Updates the name and contact email of the authenticated organization.
+// @Tags organization
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body updateTenantProfileRequest true "Organization profile details"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 401 {object} response.ErrorEnvelope
+// @Failure 403 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Failure 409 {object} response.ErrorEnvelope
+// @Failure 500 {object} response.ErrorEnvelope
+// @Router /organization/profile [put]
+func (h *TenantHandler) UpdateMyProfile(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.WriteError(
+			c,
+			http.StatusForbidden,
+			"FORBIDDEN",
+			"Valid organization context is required",
+		)
+		return
+	}
+
+	actorID, err := authenticatedUserID(c)
+	if err != nil {
+		response.Unauthorized(c, "Valid authenticated user is required")
+		return
+	}
+
+	var req updateTenantProfileRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	updatedTenant, err := h.service.UpdateProfile(
+		c.Request.Context(),
+		repository.TenantProfileUpdateParams{
+			ActorID:      actorID,
+			TenantID:     tenantID,
+			Name:         req.Name,
+			ContactEmail: req.ContactEmail,
+		},
+	)
+
+	if err != nil {
+		if errors.Is(err, repository.ErrTenantNotFound) {
+			response.NotFound(c, "Organization not found")
+			return
+		}
+
+		if errors.Is(err, repository.ErrTenantActorNotAuthorized) {
+			response.WriteError(
+				c,
+				http.StatusForbidden,
+				"FORBIDDEN",
+				"Only an active organization administrator can update this profile",
+			)
+			return
+		}
+
+		if errors.Is(err, repository.ErrInvalidTenantProfile) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+
+		if ent.IsConstraintError(err) {
+			response.WriteError(
+				c,
+				http.StatusConflict,
+				"ORGANIZATION_PROFILE_CONFLICT",
+				"The organization profile conflicts with existing data",
+			)
+			return
+		}
+
+		slog.Error(
+			"updating organization profile failed",
+			"error", err,
+			"tenant_id", tenantID,
+			"actor_id", actorID,
+		)
+
+		response.InternalServerError(c)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Organization profile updated successfully",
 		"tenant":  dto.ToTenantResponse(updatedTenant),
 	})
 }

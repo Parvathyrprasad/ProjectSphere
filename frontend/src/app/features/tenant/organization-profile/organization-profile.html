@@ -1,0 +1,157 @@
+
+<section class="profile-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">ORGANIZATION SETTINGS</p>
+      <h1>Organization Profile</h1>
+      <p class="subtitle">
+        View and manage your organization's basic information.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="state-card">
+      <span class="loader"></span>
+      <p>Loading organization profile...</p>
+    </div>
+  } @else if (organization(); as org) {
+    <div class="profile-card">
+      <div class="card-heading">
+        <div>
+          <h2>General Information</h2>
+          <p>Update your organization name and contact email.</p>
+        </div>
+
+        <span
+          class="status"
+          [class.active]="org.status === 'ACTIVE'"
+          [class.inactive]="org.status === 'INACTIVE'"
+        >
+          {{ org.status }}
+        </span>
+      </div>
+
+      @if (successMessage()) {
+        <div class="message success" role="status">
+          {{ successMessage() }}
+        </div>
+      }
+
+      @if (errorMessage()) {
+        <div class="message error" role="alert">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="organization-name">Organization Name</label>
+            <input
+              id="organization-name"
+              type="text"
+              formControlName="name"
+              placeholder="Enter organization name"
+              autocomplete="organization"
+            />
+
+            @if (
+              profileForm.controls.name.touched &&
+              profileForm.controls.name.hasError('required')
+            ) {
+              <small class="field-error">
+                Organization name is required.
+              </small>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="contact-email">Contact Email</label>
+            <input
+              id="contact-email"
+              type="email"
+              formControlName="contact_email"
+              placeholder="Enter contact email"
+              autocomplete="email"
+            />
+
+            @if (
+              profileForm.controls.contact_email.touched &&
+              profileForm.controls.contact_email.hasError('required')
+            ) {
+              <small class="field-error">
+                Contact email is required.
+              </small>
+            } @else if (
+              profileForm.controls.contact_email.touched &&
+              profileForm.controls.contact_email.hasError('email')
+            ) {
+              <small class="field-error">
+                Enter a valid email address.
+              </small>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="organization-slug">Organization Slug</label>
+            <input
+              id="organization-slug"
+              type="text"
+              [value]="org.slug"
+              readonly
+            />
+            <small class="field-hint">
+              The organization slug cannot be changed here.
+            </small>
+          </div>
+
+          <div class="form-field">
+            <label for="organization-id">Organization ID</label>
+            <input
+              id="organization-id"
+              type="text"
+              [value]="org.id"
+              readonly
+            />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="resetForm()"
+            [disabled]="saving() || profileForm.pristine"
+          >
+            Discard Changes
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="saving() || profileForm.invalid || profileForm.pristine"
+          >
+            @if (saving()) {
+              Saving...
+            } @else {
+              Save Changes
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  } @else {
+    <div class="state-card error-state">
+      <h2>Profile unavailable</h2>
+      <p>{{ errorMessage() || 'Unable to display organization details.' }}</p>
+      <button
+        type="button"
+        class="primary-button"
+        (click)="loadProfile()"
+      >
+        Try Again
+      </button>
+    </div>
+  }
+</section>

@@ -383,7 +383,31 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 	)
 	dashboardRoutes.GET("", dashboardHandler.Tenant)
 
+	// Organization Profile API routes.
+	tenantRepository := repository.NewTenantRepository(client)
+	tenantService := service.NewTenantService(tenantRepository)
+	tenantHandler := NewTenantHandler(tenantService)
+
+	organizationRoutes := router.Group("/api/v1/organization")
+
+	organizationRoutes.Use(
+		middleware.Auth(client, integrationSecret),
+		middleware.SupportAccess(client),
+		middleware.RequireRole(projectjwt.OrgAdmin),
+	)
+
+	organizationRoutes.GET(
+		"/profile",
+		tenantHandler.GetMyProfile,
+	)
+
+	organizationRoutes.PUT(
+		"/profile",
+		tenantHandler.UpdateMyProfile,
+	)
+
 	return router
+
 }
 
 func tokenForUser(t *testing.T, account *ent.User, tenantID string) string {
