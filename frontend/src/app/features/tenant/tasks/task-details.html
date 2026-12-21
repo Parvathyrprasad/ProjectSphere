@@ -110,6 +110,54 @@
           <strong>{{ currentTask.updated_at | date:'mediumDate' }}</strong>
         </div>
       </div>
+
+      <!-- Team Member status update -->
+      @if (canUpdateTaskStatus(currentTask)) {
+        <div class="status-update-panel">
+          <div class="status-update-description">
+            <p class="section-eyebrow">MY TASK</p>
+            <h3>Update your progress</h3>
+            <p>
+              You can update the status of this task assigned to you.
+            </p>
+          </div>
+
+          <div class="status-update-controls">
+            <div class="form-group">
+              <label for="task-status-select">Task Status</label>
+
+              <select
+                id="task-status-select"
+                [value]="selectedStatus()"
+                (change)="onStatusSelectionChange($event)"
+                [disabled]="statusSaving()"
+              >
+                @for (option of statusOptions; track option.value) {
+                  <option [value]="option.value">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="
+                statusSaving() ||
+                selectedStatus() === currentTask.status
+              "
+              (click)="saveStatus()"
+            >
+              {{
+                statusSaving()
+                  ? 'Updating...'
+                  : 'Save Status'
+              }}
+            </button>
+          </div>
+        </div>
+      }
     </section>
 
     <!-- Comments -->

@@ -35,6 +35,10 @@ var (
 		"task assignee is not a member of the project",
 	)
 
+	ErrTaskNotAssignedToActor = errors.New(
+		"task is not assigned to the authenticated user",
+	)
+
 	ErrTaskHasRelatedRecords = errors.New(
 		"task has comments or attachments and cannot be deleted",
 	)
@@ -82,6 +86,15 @@ type TaskUpdateParams struct {
 	Status      string
 	Priority    string
 	DueDate     *time.Time
+}
+
+// TaskStatusUpdateParams contains data required for an assignee
+// to update only the status of their assigned task.
+type TaskStatusUpdateParams struct {
+	TenantID uuid.UUID
+	ActorID  uuid.UUID
+	TaskID   uuid.UUID
+	Status   string
 }
 
 // TaskDeleteParams contains data required to delete a task.
@@ -575,6 +588,150 @@ func (r *TaskRepository) Update(
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(
 			"committing task update transaction: %w",
+			err,
+		)
+	}
+
+	return updatedTask, nil
+}
+
+// UpdateStatusAsAssignee allows only the assigned user to update
+// the status of their own task. The status change and audit record
+// are committed in one database transaction.
+func (r *TaskRepository) UpdateStatusAsAssignee(
+	ctx context.Context,
+	params TaskStatusUpdateParams,
+) (*ent.Task, error) {
+
+	if r.client == nil {
+		return nil, fmt.Errorf(
+			"task repository has no database client",
+		)
+	}
+
+	if params.TenantID == uuid.Nil ||
+		params.ActorID == uuid.Nil ||
+		params.TaskID == uuid.Nil {
+		return nil, fmt.Errorf(
+			"valid tenant, actor and task IDs are required",
+		)
+	}
+
+	params.Status = strings.ToUpper(strings.TrimSpace(params.Status))
+
+	switch params.Status {
+	case "TODO", "IN_PROGRESS", "REVIEW", "DONE":
+		// Supported status.
+	default:
+		return nil, fmt.Errorf("invalid task status")
+	}
+
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"starting task status update transaction: %w",
+			err,
+		)
+	}
+
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	if err := validateTaskActor(
+		ctx,
+		tx,
+		params.TenantID,
+		params.ActorID,
+	); err != nil {
+		return nil, err
+	}
+
+	// First scope the task to the authenticated tenant.
+	// Cross-tenant task IDs are reported as not found.
+	existingTask, err := tx.Task.Query().
+		Where(
+			task.ID(params.TaskID),
+			task.TenantIDEQ(params.TenantID),
+		).
+		Only(ctx)
+
+	if ent.IsNotFound(err) {
+		return nil, ErrTaskNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"getting task for status update: %w",
+			err,
+		)
+	}
+
+	// Only the current assignee can update the status.
+	if existingTask.AssigneeID == nil ||
+		*existingTask.AssigneeID != params.ActorID {
+		return nil, ErrTaskNotAssignedToActor
+	}
+
+	// Repeat the assignee and tenant checks in the UPDATE predicate.
+	// This prevents a concurrent reassignment from authorizing
+	// the previous assignee.
+	updatedCount, err := tx.Task.Update().
+		Where(
+			task.ID(params.TaskID),
+			task.TenantIDEQ(params.TenantID),
+			task.AssigneeIDEQ(params.ActorID),
+		).
+		SetStatus(task.Status(params.Status)).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"updating assigned task status: %w",
+			err,
+		)
+	}
+
+	if updatedCount == 0 {
+		return nil, ErrTaskNotAssignedToActor
+	}
+
+	updatedTask, err := tx.Task.Query().
+		Where(
+			task.ID(params.TaskID),
+			task.TenantIDEQ(params.TenantID),
+		).
+		Only(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"reading updated task status: %w",
+			err,
+		)
+	}
+
+	_, err = tx.AuditLog.Create().
+		SetTenantID(params.TenantID).
+		SetActorID(params.ActorID).
+		SetAction("task_status_updated").
+		SetEntityType("task").
+		SetEntityID(updatedTask.ID.String()).
+		SetMetadata(map[string]interface{}{
+			"previous_status": string(existingTask.Status),
+			"new_status":      string(updatedTask.Status),
+		}).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"creating task status audit log: %w",
+			err,
+		)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf(
+			"committing task status update: %w",
 			err,
 		)
 	}

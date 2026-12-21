@@ -12,6 +12,7 @@ import {
   TaskResponse,
   UpdateTaskRequest,
   UpdateTaskResponse,
+  UpdateTaskStatusRequest,
 } from '../models/task.model';
 
 const API_URL = 'http://localhost:8080/api/v1/tasks';
@@ -86,6 +87,17 @@ export class TaskService {
   ): Observable<UpdateTaskResponse> {
     return this.http.put<UpdateTaskResponse>(
       `${API_URL}/${encodeURIComponent(taskId)}`,
+      request,
+    );
+  }
+
+  // Update only the status of a task assigned to the current Team Member.
+  updateTaskStatus(
+    taskId: string,
+    request: UpdateTaskStatusRequest,
+  ): Observable<UpdateTaskResponse> {
+    return this.http.patch<UpdateTaskResponse>(
+      `${API_URL}/${encodeURIComponent(taskId)}/status`,
       request,
     );
   }

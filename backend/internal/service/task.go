@@ -266,6 +266,50 @@ func (s *TaskService) Update(
 	return updatedTask, nil
 }
 
+// UpdateStatusAsAssignee allows a Team Member to update
+// only the status of a task assigned to them.
+func (s *TaskService) UpdateStatusAsAssignee(
+	ctx context.Context,
+	params repository.TaskStatusUpdateParams,
+) (*ent.Task, error) {
+
+	if s.repository == nil {
+		return nil, fmt.Errorf("task repository is not configured")
+	}
+
+	if params.TenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if params.ActorID == uuid.Nil {
+		return nil, fmt.Errorf("valid authenticated actor ID is required")
+	}
+
+	if params.TaskID == uuid.Nil {
+		return nil, fmt.Errorf("valid task ID is required")
+	}
+
+	// Normalize the requested status.
+	params.Status = strings.ToUpper(strings.TrimSpace(params.Status))
+
+	if err := validateTaskStatus(params.Status); err != nil {
+		return nil, err
+	}
+
+	updatedTask, err := s.repository.UpdateStatusAsAssignee(
+		ctx,
+		params,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"updating assigned task status: %w",
+			err,
+		)
+	}
+
+	return updatedTask, nil
+}
+
 // Delete deletes a task belonging to the authenticated tenant.
 func (s *TaskService) Delete(
 	ctx context.Context,

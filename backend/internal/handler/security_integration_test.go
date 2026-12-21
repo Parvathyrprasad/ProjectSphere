@@ -329,6 +329,13 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 		taskHandler.Update,
 	)
 
+	// Update task status: assigned Team Members only.
+	taskRoutes.PATCH(
+		"/:id/status",
+		middleware.RequireRole(projectjwt.TeamMember),
+		taskHandler.UpdateStatus,
+	)
+
 	taskRoutes.DELETE(
 		"/:id",
 		middleware.RequireRole(

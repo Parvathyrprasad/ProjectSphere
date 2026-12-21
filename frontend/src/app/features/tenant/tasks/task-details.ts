@@ -5,7 +5,11 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { ProjectTask } from '../../../core/models/task.model';
+import {
+  ProjectTask,
+  TaskStatus,
+} from '../../../core/models/task.model';
+
 import {
   TaskAttachment,
   TaskComment,
@@ -42,6 +46,9 @@ export class TaskDetailsComponent implements OnInit {
   readonly uploading = signal(false);
   readonly deletingAttachmentId = signal<string | null>(null);
 
+  readonly statusSaving = signal(false);
+  readonly selectedStatus = signal<TaskStatus>('TODO');
+
   readonly selectedFile = signal<File | null>(null);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
@@ -51,6 +58,13 @@ export class TaskDetailsComponent implements OnInit {
 
   readonly canDeleteAttachments =
     ['ORG_ADMIN', 'PROJECT_MANAGER'].includes(this.currentRole);
+
+  readonly statusOptions: { value: TaskStatus; label: string }[] = [
+    { value: 'TODO', label: 'To Do' },
+    { value: 'IN_PROGRESS', label: 'In Progress' },
+    { value: 'REVIEW', label: 'Review' },
+    { value: 'DONE', label: 'Done' },
+  ];
 
   readonly commentForm = this.fb.nonNullable.group({
     body: ['', Validators.required],
@@ -81,6 +95,7 @@ export class TaskDetailsComponent implements OnInit {
     this.taskService.getTask(this.taskId).subscribe({
       next: (response) => {
         this.task.set(response.task);
+        this.selectedStatus.set(response.task.status);
         this.loading.set(false);
       },
       error: (error: unknown) => {
@@ -90,6 +105,76 @@ export class TaskDetailsComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  // Only the assigned Team Member can see the status editor.
+  canUpdateTaskStatus(currentTask: ProjectTask): boolean {
+    return (
+      this.currentRole === 'TEAM_MEMBER' &&
+      currentTask.assignee_id === this.currentUserId
+    );
+  }
+
+  // Handle status dropdown changes.
+  onStatusSelectionChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+
+    const validStatuses: TaskStatus[] = [
+      'TODO',
+      'IN_PROGRESS',
+      'REVIEW',
+      'DONE',
+    ];
+
+    if (validStatuses.includes(value as TaskStatus)) {
+      this.selectedStatus.set(value as TaskStatus);
+    }
+  }
+
+  // Save only the task status through the protected PATCH endpoint.
+  saveStatus(): void {
+    const currentTask = this.task();
+
+    if (
+      !currentTask ||
+      !this.canUpdateTaskStatus(currentTask) ||
+      this.statusSaving()
+    ) {
+      return;
+    }
+
+    const newStatus = this.selectedStatus();
+
+    if (newStatus === currentTask.status) {
+      return;
+    }
+
+    this.statusSaving.set(true);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.taskService
+      .updateTaskStatus(this.taskId, { status: newStatus })
+      .subscribe({
+        next: (response) => {
+          this.task.set(response.task);
+          this.selectedStatus.set(response.task.status);
+          this.statusSaving.set(false);
+          this.successMessage.set(
+            'Task status updated successfully.',
+          );
+        },
+        error: (error: unknown) => {
+          this.selectedStatus.set(currentTask.status);
+          this.statusSaving.set(false);
+          this.errorMessage.set(
+            this.getErrorMessage(
+              error,
+              'Unable to update task status.',
+            ),
+          );
+        },
+      });
   }
 
   loadComments(): void {

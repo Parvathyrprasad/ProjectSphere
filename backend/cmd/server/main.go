@@ -569,7 +569,7 @@ func run() error {
 			taskHandler.Create,
 		)
 
-		// Update tasks: organization admins and project managers.
+		// Update task details: organization admins and project managers.
 		taskRoutes.PUT(
 			"/:id",
 			middleware.RequireRole(
@@ -577,6 +577,13 @@ func run() error {
 				"PROJECT_MANAGER",
 			),
 			taskHandler.Update,
+		)
+
+		// Update task status: only the assigned Team Member.
+		taskRoutes.PATCH(
+			"/:id/status",
+			middleware.RequireRole("TEAM_MEMBER"),
+			taskHandler.UpdateStatus,
 		)
 
 		// Delete tasks: organization admins and project managers.
@@ -590,42 +597,36 @@ func run() error {
 		)
 
 		// List comments belonging to a task.
-		// All authenticated tenant roles can view comments.
 		taskRoutes.GET(
 			"/:id/comments",
 			taskCommentHandler.List,
 		)
 
 		// Create a comment on a task.
-		// All authenticated tenant roles can create comments.
 		taskRoutes.POST(
 			"/:id/comments",
 			taskCommentHandler.Create,
 		)
 
 		// List attachments belonging to a task.
-		// All authenticated tenant roles can view attachments.
 		taskRoutes.GET(
 			"/:id/attachments",
 			taskAttachmentHandler.List,
 		)
 
 		// Upload an attachment to a task.
-		// All authenticated tenant roles can upload attachments.
 		taskRoutes.POST(
 			"/:id/attachments",
 			taskAttachmentHandler.Upload,
 		)
 
 		// Download an attachment.
-		// All authenticated tenant roles can download attachments.
 		taskRoutes.GET(
 			"/:id/attachments/:attachment_id/download",
 			taskAttachmentHandler.Download,
 		)
 
-		// Delete an attachment.
-		// Only organization admins and project managers can delete.
+		// Delete an attachment: Admin and Project Manager only.
 		taskRoutes.DELETE(
 			"/:id/attachments/:attachment_id",
 			middleware.RequireRole(

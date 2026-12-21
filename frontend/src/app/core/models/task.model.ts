@@ -64,6 +64,11 @@ export interface UpdateTaskResponse {
   task: ProjectTask;
 }
 
+// Team Members can submit only the status field.
+export interface UpdateTaskStatusRequest {
+  status: TaskStatus;
+}
+
 export interface DeleteTaskResponse {
   message: string;
 }
