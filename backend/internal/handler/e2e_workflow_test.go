@@ -123,21 +123,79 @@ func TestEndToEndWorkflowLoginProjectTaskAssignmentAndStatus(t *testing.T) {
 	createdProject, err := env.client.Project.Query().
 		Where(
 			projectmodel.Name(projectName),
-			projectmodel.TenantID(env.tenantA.ID),
+			projectmodel.TenantIDEQ(env.tenantA.ID),
 		).
 		Only(ctx)
 	if err != nil {
 		t.Fatalf("find created project: %v", err)
 	}
 
-	// STEP 3: Establish project membership for the team member.
-	_, err = env.client.ProjectMember.Create().
-		SetTenantID(env.tenantA.ID).
-		SetProjectID(createdProject.ID).
-		SetUserID(env.memberA.ID).
-		Save(ctx)
-	if err != nil {
-		t.Fatalf("add team member to project: %v", err)
+	projectPath := "/api/v1/projects/" + createdProject.ID.String()
+
+	// STEP 3: Add the team member through the real membership API.
+	memberAddResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodPost,
+		projectPath+"/members",
+		adminToken,
+		"",
+		map[string]any{
+			"user_id": env.memberA.ID.String(),
+		},
+	)
+
+	if memberAddResponse.Code != http.StatusCreated {
+		t.Fatalf(
+			"add team member through API: expected 201, got %d: %s",
+			memberAddResponse.Code,
+			memberAddResponse.Body.String(),
+		)
+	}
+
+	// Verify membership through the real list-members API.
+	memberListResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		projectPath+"/members",
+		adminToken,
+		"",
+		nil,
+	)
+
+	if memberListResponse.Code != http.StatusOK {
+		t.Fatalf(
+			"list project members: expected 200, got %d: %s",
+			memberListResponse.Code,
+			memberListResponse.Body.String(),
+		)
+	}
+
+	var memberListResult struct {
+		Members []struct {
+			UserID string `json:"user_id"`
+		} `json:"members"`
+		Total int `json:"total"`
+	}
+
+	if err := json.Unmarshal(
+		memberListResponse.Body.Bytes(),
+		&memberListResult,
+	); err != nil {
+		t.Fatalf("decode project member list: %v", err)
+	}
+
+	if memberListResult.Total != 1 || len(memberListResult.Members) != 1 {
+		t.Fatalf(
+			"expected one project member, got total=%d members=%d",
+			memberListResult.Total,
+			len(memberListResult.Members),
+		)
+	}
+
+	if memberListResult.Members[0].UserID != env.memberA.ID.String() {
+		t.Fatal("membership API returned an unexpected user")
 	}
 
 	// STEP 4: Create a task without an assignee.
@@ -168,7 +226,10 @@ func TestEndToEndWorkflowLoginProjectTaskAssignmentAndStatus(t *testing.T) {
 	}
 
 	createdTask, err := env.client.Task.Query().
-		Where(taskmodel.Title(taskTitle)).
+		Where(
+			taskmodel.Title(taskTitle),
+			taskmodel.TenantIDEQ(env.tenantA.ID),
+		).
 		Only(ctx)
 	if err != nil {
 		t.Fatalf("find created task: %v", err)
@@ -264,8 +325,9 @@ func TestEndToEndWorkflowLoginProjectTaskAssignmentAndStatus(t *testing.T) {
 	t.Log("Workflow completed successfully:")
 	t.Log("1. Admin logged in")
 	t.Log("2. Project created")
-	t.Log("3. Team member added to project")
-	t.Log("4. Task created")
-	t.Log("5. Team member assigned to task")
-	t.Log("6. Task status updated to IN_PROGRESS")
+	t.Log("3. Team member added through the membership API")
+	t.Log("4. Project members retrieved through the membership API")
+	t.Log("5. Task created")
+	t.Log("6. Team member assigned to task")
+	t.Log("7. Task status updated to IN_PROGRESS")
 }

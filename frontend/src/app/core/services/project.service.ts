@@ -1,15 +1,18 @@
-
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AddProjectMemberRequest,
+  AddProjectMemberResponse,
   CreateProjectRequest,
   CreateProjectResponse,
   DeleteProjectResponse,
   ProjectListParams,
   ProjectListResponse,
+  ProjectMemberListResponse,
   ProjectResponse,
+  RemoveProjectMemberResponse,
   UpdateProjectRequest,
   UpdateProjectResponse,
 } from '../models/project.model';
@@ -90,6 +93,36 @@ export class ProjectService {
   deleteProject(projectId: string): Observable<DeleteProjectResponse> {
     return this.http.delete<DeleteProjectResponse>(
       `${API_URL}/${encodeURIComponent(projectId)}`,
+    );
+  }
+
+  // Retrieve all members assigned to a project.
+  getProjectMembers(
+    projectId: string,
+  ): Observable<ProjectMemberListResponse> {
+    return this.http.get<ProjectMemberListResponse>(
+      `${API_URL}/${encodeURIComponent(projectId)}/members`,
+    );
+  }
+
+  // Add a Team Member to a project.
+  addProjectMember(
+    projectId: string,
+    request: AddProjectMemberRequest,
+  ): Observable<AddProjectMemberResponse> {
+    return this.http.post<AddProjectMemberResponse>(
+      `${API_URL}/${encodeURIComponent(projectId)}/members`,
+      request,
+    );
+  }
+
+  // Remove a Team Member from a project.
+  removeProjectMember(
+    projectId: string,
+    userId: string,
+  ): Observable<RemoveProjectMemberResponse> {
+    return this.http.delete<RemoveProjectMemberResponse>(
+      `${API_URL}/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
     );
   }
 }

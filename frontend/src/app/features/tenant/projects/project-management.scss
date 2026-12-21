@@ -735,3 +735,128 @@
 .project-form .form-group textarea.ng-invalid.ng-touched {
   border-color: #DC2626;
 }
+
+/* ---------------------------------------------
+   PROJECT MEMBER MANAGEMENT
+--------------------------------------------- */
+
+.members-modal {
+  max-width: 760px;
+}
+
+.member-management-section {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+.member-management-section .section-heading {
+  margin-bottom: 0;
+
+  h3 {
+    margin: 0 0 5px;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
+  }
+}
+
+.member-add-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.member-add-row .form-group {
+  flex: 1;
+}
+
+.member-add-button {
+  flex-shrink: 0;
+  min-width: 115px;
+}
+
+.member-divider {
+  height: 1px;
+  margin: 22px 0;
+  background: #e2e8f0;
+}
+
+.member-loading {
+  min-height: 120px;
+}
+
+.member-empty-hint {
+  padding: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.members-table {
+  min-width: 620px;
+
+  td {
+    vertical-align: middle;
+  }
+}
+
+.member-name {
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.member-role-badge {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.member-empty-state {
+  min-height: 140px;
+  padding: 20px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+}
+
+.members-modal .modal-actions {
+  margin-top: 20px;
+}
+
+.members-modal .action-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .members-modal {
+    padding: 18px;
+  }
+
+  .member-add-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .member-add-button {
+    width: 100%;
+  }
+
+  .members-table {
+    min-width: 620px;
+  }
+}

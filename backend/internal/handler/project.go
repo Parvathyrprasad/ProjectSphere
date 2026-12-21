@@ -670,3 +670,285 @@ func parsePositiveQueryInt(
 
 	return number, nil
 }
+
+// addProjectMemberRequest represents a request to add a user to a project.
+type addProjectMemberRequest struct {
+	UserID string `json:"user_id" binding:"required,uuid"`
+}
+
+// ListMembers returns members belonging to a project in the authenticated tenant.
+//
+// @Summary List project members
+// @Tags projects
+// @Security BearerAuth
+// @Produce json
+// @Param id path string true "Project UUID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Router /projects/{id}/members [get]
+func (h *ProjectHandler) ListMembers(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.Forbidden(c, "Verified tenant context is required")
+		return
+	}
+
+	projectID, err := projectIDFromPath(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid project ID")
+		return
+	}
+
+	members, err := h.service.ListMembers(
+		c.Request.Context(),
+		tenantID,
+		projectID,
+	)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			response.NotFound(c, "Project not found")
+			return
+		}
+
+		slog.Error(
+			"listing project members failed",
+			"error", err,
+			"project_id", projectID,
+			"tenant_id", tenantID,
+		)
+		response.InternalServerError(c)
+		return
+	}
+
+	result := make([]gin.H, 0, len(members))
+
+	for _, member := range members {
+		item := gin.H{
+			"id":              member.ID.String(),
+			"project_id":      member.ProjectID.String(),
+			"user_id":         member.UserID.String(),
+			"role_in_project": member.RoleInProject,
+			"joined_at":       member.JoinedAt,
+		}
+
+		if member.Edges.User != nil {
+			item["user"] = gin.H{
+				"id":        member.Edges.User.ID.String(),
+				"full_name": member.Edges.User.FullName,
+				"email":     member.Edges.User.Email,
+				"role":      member.Edges.User.Role,
+			}
+		}
+
+		result = append(result, item)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"members": result,
+		"total":   len(result),
+	})
+}
+
+// AddMember adds an existing active organization user to a project.
+//
+// @Summary Add project member
+// @Tags projects
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "Project UUID"
+// @Param member body addProjectMemberRequest true "Member user ID"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Failure 409 {object} response.ErrorEnvelope
+// @Router /projects/{id}/members [post]
+func (h *ProjectHandler) AddMember(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.Forbidden(c, "Verified tenant context is required")
+		return
+	}
+
+	actorID, err := authenticatedUserID(c)
+	if err != nil {
+		response.Unauthorized(c, "Invalid authenticated user identity")
+		return
+	}
+
+	projectID, err := projectIDFromPath(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid project ID")
+		return
+	}
+
+	var req addProjectMemberRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "A valid user_id is required")
+		return
+	}
+
+	userID, err := uuid.Parse(strings.TrimSpace(req.UserID))
+	if err != nil || userID == uuid.Nil {
+		response.BadRequest(c, "Invalid member user ID")
+		return
+	}
+
+	member, err := h.service.AddMember(
+		c.Request.Context(),
+		repository.ProjectMemberCreateParams{
+			TenantID:  tenantID,
+			ActorID:   actorID,
+			ProjectID: projectID,
+			UserID:    userID,
+		},
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrProjectMemberAlreadyExists):
+			response.WriteError(
+				c,
+				http.StatusConflict,
+				"PROJECT_MEMBER_ALREADY_EXISTS",
+				"User is already a member of this project",
+			)
+
+		case errors.Is(err, repository.ErrProjectMemberUserNotFound):
+			response.BadRequest(
+				c,
+				"User must be active and belong to your organization",
+			)
+
+		case ent.IsNotFound(err):
+			response.NotFound(c, "Project not found")
+
+		default:
+			slog.Error(
+				"adding project member failed",
+				"error", err,
+				"project_id", projectID,
+				"user_id", userID,
+				"tenant_id", tenantID,
+				"actor_id", actorID,
+			)
+			response.InternalServerError(c)
+		}
+
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "Project member added successfully",
+		"member": gin.H{
+			"id":              member.ID.String(),
+			"project_id":      member.ProjectID.String(),
+			"user_id":         member.UserID.String(),
+			"role_in_project": member.RoleInProject,
+			"joined_at":       member.JoinedAt,
+		},
+	})
+}
+
+// RemoveMember removes a user from a project.
+//
+// A user with assigned tasks cannot be removed until those tasks are reassigned.
+//
+// @Summary Remove project member
+// @Tags projects
+// @Security BearerAuth
+// @Produce json
+// @Param id path string true "Project UUID"
+// @Param user_id path string true "User UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Failure 409 {object} response.ErrorEnvelope
+// @Router /projects/{id}/members/{user_id} [delete]
+func (h *ProjectHandler) RemoveMember(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.Forbidden(c, "Verified tenant context is required")
+		return
+	}
+
+	actorID, err := authenticatedUserID(c)
+	if err != nil {
+		response.Unauthorized(c, "Invalid authenticated user identity")
+		return
+	}
+
+	projectID, err := projectIDFromPath(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid project ID")
+		return
+	}
+
+	userID, err := uuid.Parse(c.Param("user_id"))
+	if err != nil || userID == uuid.Nil {
+		response.BadRequest(c, "Invalid member user ID")
+		return
+	}
+
+	err = h.service.RemoveMember(
+		c.Request.Context(),
+		repository.ProjectMemberDeleteParams{
+			TenantID:  tenantID,
+			ActorID:   actorID,
+			ProjectID: projectID,
+			UserID:    userID,
+		},
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrProjectMemberNotFound):
+			response.NotFound(c, "Project membership not found")
+
+		case errors.Is(err, repository.ErrProjectMemberHasAssignedTasks):
+			response.WriteError(
+				c,
+				http.StatusConflict,
+				"PROJECT_MEMBER_HAS_ASSIGNED_TASKS",
+				"Reassign this member's tasks before removing them from the project",
+			)
+
+		case ent.IsNotFound(err):
+			response.NotFound(c, "Project not found")
+
+		default:
+			slog.Error(
+				"removing project member failed",
+				"error", err,
+				"project_id", projectID,
+				"user_id", userID,
+				"tenant_id", tenantID,
+				"actor_id", actorID,
+			)
+			response.InternalServerError(c)
+		}
+
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Project member removed successfully",
+	})
+}

@@ -79,3 +79,37 @@ export interface ProjectListParams {
   page?: number;
   page_size?: number;
 }
+
+export interface ProjectMemberUser {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+}
+
+export interface ProjectMember {
+  id: string;
+  project_id: string;
+  user_id: string;
+  role_in_project: string;
+  joined_at: string;
+  user?: ProjectMemberUser | null;
+}
+
+export interface ProjectMemberListResponse {
+  members: ProjectMember[];
+  total: number;
+}
+
+export interface AddProjectMemberRequest {
+  user_id: string;
+}
+
+export interface AddProjectMemberResponse {
+  message: string;
+  member: ProjectMember;
+}
+
+export interface RemoveProjectMemberResponse {
+  message: string;
+}

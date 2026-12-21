@@ -49,6 +49,9 @@ type updateUserRequest struct {
 
 // List returns paginated users belonging to the authenticated tenant.
 //
+// Project Managers are restricted to active TEAM_MEMBER accounts.
+// Organization Admins retain the existing list filters.
+//
 // @Summary List organization users
 // @Description Returns users belonging to the authenticated organization.
 // @Tags users
@@ -83,6 +86,14 @@ func (h *UserHandler) List(c *gin.Context) {
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
+	}
+
+	// Project Managers may only view active Team Members.
+	// Do not trust role or account-status filters supplied by the client.
+	if c.GetString("role") == "PROJECT_MANAGER" {
+		active := true
+		params.Role = "TEAM_MEMBER"
+		params.IsActive = &active
 	}
 
 	result, err := h.service.List(

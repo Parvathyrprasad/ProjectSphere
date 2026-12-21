@@ -1,3 +1,4 @@
+
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -20,8 +21,10 @@ import {
 
 import { OrganizationUser } from '../../../core/models/user.model';
 import {
+  AddProjectMemberRequest,
   CreateProjectRequest,
   Project,
+  ProjectMember,
   ProjectPriority,
   ProjectStatus,
   UpdateProjectRequest,
@@ -78,27 +81,60 @@ export class ProjectManagementComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly auth = inject(AuthService);
 
-  // Project and manager data.
+  // --------------------------------------------------
+  // PROJECT DATA
+  // --------------------------------------------------
+
   readonly projects = signal<Project[]>([]);
   readonly managers = signal<OrganizationUser[]>([]);
 
-  // Loading and saving states.
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly deleting = signal(false);
 
-  // Notifications.
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
 
-  // Modal states.
   readonly showFormModal = signal(false);
   readonly deleteTarget = signal<Project | null>(null);
-
-  // Currently edited project.
   readonly editingProjectId = signal<string | null>(null);
 
-  // Pagination.
+  // --------------------------------------------------
+  // PROJECT MEMBER MANAGEMENT
+  // --------------------------------------------------
+
+  readonly showMembersModal = signal(false);
+  readonly selectedProjectForMembers = signal<Project | null>(null);
+
+  readonly projectMembers = signal<ProjectMember[]>([]);
+  readonly teamMembers = signal<OrganizationUser[]>([]);
+
+  readonly membersLoading = signal(false);
+  readonly teamMembersLoading = signal(false);
+  readonly addingMember = signal(false);
+
+  readonly removingMemberId = signal<string | null>(null);
+
+  readonly memberErrorMessage = signal('');
+  readonly memberSuccessMessage = signal('');
+
+  selectedMemberId = '';
+
+  // Return active Team Members who are not already assigned.
+  readonly availableMembers = computed(() => {
+    const existingUserIds = new Set(
+      this.projectMembers().map((member) => member.user_id),
+    );
+
+    return this.teamMembers().filter(
+      (user) => !existingUserIds.has(user.id),
+    );
+  });
+
+  // --------------------------------------------------
+  // PAGINATION
+  // --------------------------------------------------
+
   readonly total = signal(0);
   readonly page = signal(1);
   readonly pageSize = 10;
@@ -117,7 +153,10 @@ export class ProjectManagementComponent implements OnInit {
     Math.min(this.page() * this.pageSize, this.total()),
   );
 
-  // User roles.
+  // --------------------------------------------------
+  // USER ROLES AND PERMISSIONS
+  // --------------------------------------------------
+
   readonly currentRole = computed(
     () => this.auth.user()?.role ?? '',
   );
@@ -138,7 +177,10 @@ export class ProjectManagementComponent implements OnInit {
     () => this.currentRole() === 'ORG_ADMIN',
   );
 
-  // Available project status options.
+  // --------------------------------------------------
+  // FILTER OPTIONS
+  // --------------------------------------------------
+
   readonly statusOptions: ProjectStatus[] = [
     'PLANNED',
     'ACTIVE',
@@ -146,21 +188,22 @@ export class ProjectManagementComponent implements OnInit {
     'ON_HOLD',
   ];
 
-  // Available project priority options.
   readonly priorityOptions: ProjectPriority[] = [
     'LOW',
     'MEDIUM',
     'HIGH',
   ];
 
-  // Search, filtering and sorting.
   searchTerm = '';
   statusFilter: ProjectStatus | '' = '';
   priorityFilter: ProjectPriority | '' = '';
   sortBy: 'name' | 'created_at' = 'created_at';
   sortOrder: 'asc' | 'desc' = 'desc';
 
-  // Typed Reactive Form.
+  // --------------------------------------------------
+  // PROJECT FORM
+  // --------------------------------------------------
+
   readonly projectForm = new FormGroup<ProjectFormControls>(
     {
       name: new FormControl('', {
@@ -207,16 +250,22 @@ export class ProjectManagementComponent implements OnInit {
     },
   );
 
+  // --------------------------------------------------
+  // INITIALIZATION
+  // --------------------------------------------------
+
   ngOnInit(): void {
     this.loadProjects();
 
-    // Only Org Admins can access the organization Users API.
     if (this.isOrgAdmin()) {
       this.loadProjectManagers();
     }
   }
 
-  // Reset the form to its default values.
+  // --------------------------------------------------
+  // PROJECT FORM HELPERS
+  // --------------------------------------------------
+
   private resetProjectForm(managerId = ''): void {
     this.projectForm.reset({
       name: '',
@@ -232,7 +281,10 @@ export class ProjectManagementComponent implements OnInit {
     this.projectForm.markAsUntouched();
   }
 
-  // Load projects using the backend search and filter API.
+  // --------------------------------------------------
+  // PROJECT LIST
+  // --------------------------------------------------
+
   loadProjects(): void {
     this.loading.set(true);
     this.errorMessage.set('');
@@ -262,12 +314,13 @@ export class ProjectManagementComponent implements OnInit {
               'Unable to load projects.',
             ),
           );
+
           this.loading.set(false);
         },
       });
   }
 
-  // Load active Project Managers for the Org Admin assignment dropdown.
+  // Load active Project Managers for Org Admin project assignment.
   private loadProjectManagers(): void {
     this.userService
       .getUsers({
@@ -294,7 +347,6 @@ export class ProjectManagementComponent implements OnInit {
       });
   }
 
-  // Get a manager name directly from the project API response.
   managerName(project: Project): string {
     if (project.manager_name?.trim()) {
       return project.manager_name;
@@ -307,7 +359,6 @@ export class ProjectManagementComponent implements OnInit {
     return manager?.full_name ?? 'Manager unavailable';
   }
 
-  // Get the manager name shown in the read-only form.
   selectedManagerName(): string {
     const editingId = this.editingProjectId();
 
@@ -324,13 +375,11 @@ export class ProjectManagementComponent implements OnInit {
     return this.auth.user()?.full_name ?? 'Current Project Manager';
   }
 
-  // Reload the first page when search or filters change.
   onFiltersChanged(): void {
     this.page.set(1);
     this.loadProjects();
   }
 
-  // Change the current page.
   changePage(nextPage: number): void {
     if (
       nextPage < 1 ||
@@ -344,14 +393,16 @@ export class ProjectManagementComponent implements OnInit {
     this.loadProjects();
   }
 
-  // Open the create project form.
+  // --------------------------------------------------
+  // CREATE AND EDIT PROJECT
+  // --------------------------------------------------
+
   openCreateModal(): void {
     this.editingProjectId.set(null);
 
     let managerId = '';
 
     if (this.isProjectManager()) {
-      // A Project Manager creating a project becomes its manager.
       managerId = this.auth.user()?.id ?? '';
     } else if (this.managers().length === 1) {
       managerId = this.managers()[0].id;
@@ -363,7 +414,6 @@ export class ProjectManagementComponent implements OnInit {
     this.showFormModal.set(true);
   }
 
-  // Open the edit project form.
   openEditModal(project: Project): void {
     this.editingProjectId.set(project.id);
 
@@ -388,7 +438,6 @@ export class ProjectManagementComponent implements OnInit {
     this.showFormModal.set(true);
   }
 
-  // Close the create/edit modal.
   closeFormModal(): void {
     if (this.saving()) {
       return;
@@ -399,12 +448,10 @@ export class ProjectManagementComponent implements OnInit {
     this.resetProjectForm();
   }
 
-  // Convert a date input into the RFC3339 format expected by Go time.Time.
   private toISOStringDate(value: string): string | null {
     return value ? `${value}T00:00:00.000Z` : null;
   }
 
-  // Validate and submit the project form.
   submitProject(): void {
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -416,13 +463,10 @@ export class ProjectManagementComponent implements OnInit {
 
     const values = this.projectForm.getRawValue();
 
-    const name = values.name.trim();
-    const description = values.description.trim();
-
     const request: CreateProjectRequest = {
       manager_id: values.manager_id,
-      name,
-      description,
+      name: values.name.trim(),
+      description: values.description.trim(),
       status: values.status,
       priority: values.priority,
       start_date: this.toISOStringDate(values.start_date),
@@ -460,7 +504,6 @@ export class ProjectManagementComponent implements OnInit {
     }
   }
 
-  // Handle a successful create or update.
   private finishSaving(message: string): void {
     this.saving.set(false);
     this.showFormModal.set(false);
@@ -472,7 +515,6 @@ export class ProjectManagementComponent implements OnInit {
     this.loadProjects();
   }
 
-  // Handle create/update errors.
   private handleSaveError(error: unknown): void {
     this.saving.set(false);
 
@@ -484,13 +526,15 @@ export class ProjectManagementComponent implements OnInit {
     );
   }
 
-  // Ask for confirmation before deleting a project.
+  // --------------------------------------------------
+  // DELETE PROJECT
+  // --------------------------------------------------
+
   askDeleteConfirmation(project: Project): void {
     this.errorMessage.set('');
     this.deleteTarget.set(project);
   }
 
-  // Cancel project deletion.
   cancelDelete(): void {
     if (this.deleting()) {
       return;
@@ -499,7 +543,6 @@ export class ProjectManagementComponent implements OnInit {
     this.deleteTarget.set(null);
   }
 
-  // Delete the selected project.
   confirmDelete(): void {
     const project = this.deleteTarget();
 
@@ -538,7 +581,210 @@ export class ProjectManagementComponent implements OnInit {
     });
   }
 
-  // Extract a readable message from the backend error response.
+  // --------------------------------------------------
+  // PROJECT MEMBER MANAGEMENT
+  // --------------------------------------------------
+
+  // Open the member-management modal for the selected project.
+  openMembersModal(project: Project): void {
+    if (!this.canManageProjects()) {
+      return;
+    }
+
+    this.selectedProjectForMembers.set(project);
+    this.projectMembers.set([]);
+    this.teamMembers.set([]);
+
+    this.selectedMemberId = '';
+
+    this.memberErrorMessage.set('');
+    this.memberSuccessMessage.set('');
+
+    this.showMembersModal.set(true);
+
+    this.loadProjectMembers(project.id);
+    this.loadEligibleTeamMembers();
+  }
+
+  // Load existing members of the selected project.
+  private loadProjectMembers(projectId: string): void {
+    this.membersLoading.set(true);
+    this.memberErrorMessage.set('');
+
+    this.projectService.getProjectMembers(projectId).subscribe({
+      next: (response) => {
+        this.projectMembers.set(response.members ?? []);
+        this.membersLoading.set(false);
+      },
+
+      error: (error: unknown) => {
+        this.memberErrorMessage.set(
+          this.getErrorMessage(
+            error,
+            'Unable to load project members.',
+          ),
+        );
+
+        this.membersLoading.set(false);
+      },
+    });
+  }
+
+  // Retrieve active Team Members belonging to the same organization.
+  private loadEligibleTeamMembers(): void {
+    this.teamMembersLoading.set(true);
+
+    this.userService
+      .getUsers({
+        role: 'TEAM_MEMBER',
+        is_active: true,
+        sort_by: 'full_name',
+        sort_order: 'asc',
+        page: 1,
+        page_size: 100,
+      })
+      .subscribe({
+        next: (response) => {
+          this.teamMembers.set(response.users);
+          this.teamMembersLoading.set(false);
+        },
+
+        error: (error: unknown) => {
+          this.teamMembers.set([]);
+
+          this.memberErrorMessage.set(
+            this.getErrorMessage(
+              error,
+              'Unable to load available Team Members.',
+            ),
+          );
+
+          this.teamMembersLoading.set(false);
+        },
+      });
+  }
+
+  // Add the selected Team Member to the project.
+  addProjectMember(): void {
+    const project = this.selectedProjectForMembers();
+    const userId = this.selectedMemberId;
+
+    if (!project || !userId || !this.canManageProjects()) {
+      this.memberErrorMessage.set(
+        'Please select a Team Member.',
+      );
+      return;
+    }
+
+    this.memberErrorMessage.set('');
+    this.memberSuccessMessage.set('');
+    this.addingMember.set(true);
+
+    const request: AddProjectMemberRequest = {
+      user_id: userId,
+    };
+
+    this.projectService
+      .addProjectMember(project.id, request)
+      .subscribe({
+        next: () => {
+          this.addingMember.set(false);
+          this.selectedMemberId = '';
+
+          this.memberSuccessMessage.set(
+            'Team Member added successfully.',
+          );
+
+          this.loadProjectMembers(project.id);
+        },
+
+        error: (error: unknown) => {
+          this.addingMember.set(false);
+
+          this.memberErrorMessage.set(
+            this.getErrorMessage(
+              error,
+              'Unable to add this Team Member.',
+            ),
+          );
+        },
+      });
+  }
+
+  // Remove a Team Member after confirmation.
+  removeProjectMember(member: ProjectMember): void {
+    const project = this.selectedProjectForMembers();
+
+    if (!project || !this.canManageProjects()) {
+      return;
+    }
+
+    const memberName =
+      member.user?.full_name ?? 'this Team Member';
+
+    const confirmed = window.confirm(
+      `Remove ${memberName} from ${project.name}?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.memberErrorMessage.set('');
+    this.memberSuccessMessage.set('');
+    this.removingMemberId.set(member.user_id);
+
+    this.projectService
+      .removeProjectMember(project.id, member.user_id)
+      .subscribe({
+        next: () => {
+          this.removingMemberId.set(null);
+
+          this.memberSuccessMessage.set(
+            `${memberName} was removed from the project.`,
+          );
+
+          this.loadProjectMembers(project.id);
+        },
+
+        error: (error: unknown) => {
+          this.removingMemberId.set(null);
+
+          this.memberErrorMessage.set(
+            this.getErrorMessage(
+              error,
+              'Unable to remove this Team Member.',
+            ),
+          );
+        },
+      });
+  }
+
+  // Close the member-management modal.
+  closeMembersModal(): void {
+    if (
+      this.addingMember() ||
+      this.removingMemberId() !== null
+    ) {
+      return;
+    }
+
+    this.showMembersModal.set(false);
+    this.selectedProjectForMembers.set(null);
+
+    this.projectMembers.set([]);
+    this.teamMembers.set([]);
+
+    this.selectedMemberId = '';
+
+    this.memberErrorMessage.set('');
+    this.memberSuccessMessage.set('');
+  }
+
+  // --------------------------------------------------
+  // ERROR HANDLING
+  // --------------------------------------------------
+
   private getErrorMessage(
     error: unknown,
     fallback: string,

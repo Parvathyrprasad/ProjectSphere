@@ -18,6 +18,7 @@ import (
 
 	"github.com/projectsphere/backend/ent"
 	projectmodel "github.com/projectsphere/backend/ent/project"
+	projectmembermodel "github.com/projectsphere/backend/ent/projectmember"
 	taskmodel "github.com/projectsphere/backend/ent/task"
 	"github.com/projectsphere/backend/ent/tenant"
 	"github.com/projectsphere/backend/ent/user"
@@ -222,6 +223,7 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 	projectService := service.NewProjectService(projectRepository)
 	projectHandler := NewProjectHandler(projectService)
 
+	// Project API routes.
 	projectRoutes := router.Group("/api/v1/projects")
 	projectRoutes.Use(
 		middleware.Auth(client, integrationSecret),
@@ -233,24 +235,64 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 			projectjwt.TeamMember,
 		),
 	)
+
 	projectRoutes.GET("", projectHandler.List)
 	projectRoutes.GET("/:id", projectHandler.Get)
+
+	// List project members.
+	projectRoutes.GET(
+		"/:id/members",
+		projectHandler.ListMembers,
+	)
+
+	// Add a project member.
+	projectRoutes.POST(
+		"/:id/members",
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
+		projectHandler.AddMember,
+	)
+
+	// Remove a project member.
+	projectRoutes.DELETE(
+		"/:id/members/:user_id",
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
+		projectHandler.RemoveMember,
+	)
+
+	// Create a project.
 	projectRoutes.POST(
 		"",
-		middleware.RequireRole(projectjwt.OrgAdmin, projectjwt.ProjectManager),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
 		projectHandler.Create,
 	)
+
+	// Update a project.
 	projectRoutes.PUT(
 		"/:id",
-		middleware.RequireRole(projectjwt.OrgAdmin, projectjwt.ProjectManager),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
 		projectHandler.Update,
 	)
+
+	// Delete a project.
 	projectRoutes.DELETE(
 		"/:id",
 		middleware.RequireRole(projectjwt.OrgAdmin),
 		projectHandler.Delete,
 	)
 
+	// Task API routes.
 	taskRepository := repository.NewTaskRepository(client)
 	taskService := service.NewTaskService(taskRepository)
 	taskHandler := NewTaskHandler(taskService)
@@ -265,26 +307,38 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 			projectjwt.TeamMember,
 		),
 	)
+
 	taskRoutes.GET("", taskHandler.List)
 	taskRoutes.GET("/:id", taskHandler.Get)
+
 	taskRoutes.POST(
 		"",
-		middleware.RequireRole(projectjwt.OrgAdmin, projectjwt.ProjectManager),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
 		taskHandler.Create,
 	)
+
 	taskRoutes.PUT(
 		"/:id",
-		middleware.RequireRole(projectjwt.OrgAdmin, projectjwt.ProjectManager),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
 		taskHandler.Update,
 	)
+
 	taskRoutes.DELETE(
 		"/:id",
-		middleware.RequireRole(projectjwt.OrgAdmin, projectjwt.ProjectManager),
+		middleware.RequireRole(
+			projectjwt.OrgAdmin,
+			projectjwt.ProjectManager,
+		),
 		taskHandler.Delete,
 	)
 
-	// These lightweight protected routes exercise the same authorization
-	// middleware chains used by the application's Admin and User route groups.
+	// Protected Super Admin test route.
 	adminRoutes := router.Group("/api/v1/admin")
 	adminRoutes.Use(
 		middleware.Auth(client, integrationSecret),
@@ -294,6 +348,7 @@ func newSecurityTestRouter(client *ent.Client) *gin.Engine {
 		c.Status(http.StatusOK)
 	})
 
+	// Protected Organization Admin test route.
 	userRoutes := router.Group("/api/v1/users")
 	userRoutes.Use(
 		middleware.Auth(client, integrationSecret),
@@ -738,6 +793,245 @@ func TestProjectAndTaskCRUDIntegration(t *testing.T) {
 		t.Fatalf("verify task deletion: %v", err)
 	} else if exists {
 		t.Fatal("expected created task to be deleted")
+	}
+}
+
+func TestProjectMemberManagementIntegration(t *testing.T) {
+	env := newSecurityTestEnv(t)
+	ctx := context.Background()
+	adminToken := tokenForUser(t, env.adminA, env.tenantA.ID.String())
+
+	project, err := env.client.Project.Create().
+		SetTenantID(env.tenantA.ID).
+		SetManagerID(env.managerA.ID).
+		SetName("Project Member API Test").
+		SetStatus(projectmodel.Status("ACTIVE")).
+		SetPriority(projectmodel.Priority("MEDIUM")).
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create project for membership test: %v", err)
+	}
+
+	projectPath := "/api/v1/projects/" + project.ID.String()
+	membersPath := projectPath + "/members"
+
+	// Add an active user from the same tenant.
+	addResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodPost,
+		membersPath,
+		adminToken,
+		"",
+		map[string]any{"user_id": env.memberA.ID.String()},
+	)
+	if addResponse.Code != http.StatusCreated {
+		t.Fatalf(
+			"add project member: expected 201, got %d: %s",
+			addResponse.Code,
+			addResponse.Body.String(),
+		)
+	}
+
+	// Confirm that the list endpoint returns the new membership.
+	listResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		membersPath,
+		adminToken,
+		"",
+		nil,
+	)
+	if listResponse.Code != http.StatusOK {
+		t.Fatalf(
+			"list project members: expected 200, got %d: %s",
+			listResponse.Code,
+			listResponse.Body.String(),
+		)
+	}
+
+	var listResult struct {
+		Members []struct {
+			UserID string `json:"user_id"`
+		} `json:"members"`
+		Total int `json:"total"`
+	}
+	if err := json.Unmarshal(listResponse.Body.Bytes(), &listResult); err != nil {
+		t.Fatalf("decode project member list: %v", err)
+	}
+	if listResult.Total != 1 || len(listResult.Members) != 1 {
+		t.Fatalf(
+			"expected one project member, got total=%d members=%d",
+			listResult.Total,
+			len(listResult.Members),
+		)
+	}
+	if listResult.Members[0].UserID != env.memberA.ID.String() {
+		t.Fatalf("unexpected listed member ID: %s", listResult.Members[0].UserID)
+	}
+
+	// Duplicate membership must be rejected.
+	duplicateResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodPost,
+		membersPath,
+		adminToken,
+		"",
+		map[string]any{"user_id": env.memberA.ID.String()},
+	)
+	if duplicateResponse.Code != http.StatusConflict {
+		t.Fatalf(
+			"duplicate membership: expected 409, got %d: %s",
+			duplicateResponse.Code,
+			duplicateResponse.Body.String(),
+		)
+	}
+
+	// A member with assigned tasks cannot be removed.
+	task, err := env.client.Task.Create().
+		SetTenantID(env.tenantA.ID).
+		SetProjectID(project.ID).
+		SetCreatedByID(env.adminA.ID).
+		SetAssigneeID(env.memberA.ID).
+		SetTitle("Assigned membership test task").
+		SetStatus(taskmodel.Status("TODO")).
+		SetPriority(taskmodel.Priority("LOW")).
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create assigned task: %v", err)
+	}
+
+	memberPath := membersPath + "/" + env.memberA.ID.String()
+	removeWhileAssigned := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodDelete,
+		memberPath,
+		adminToken,
+		"",
+		nil,
+	)
+	if removeWhileAssigned.Code != http.StatusConflict {
+		t.Fatalf(
+			"remove member with assigned task: expected 409, got %d: %s",
+			removeWhileAssigned.Code,
+			removeWhileAssigned.Body.String(),
+		)
+	}
+
+	// Reassign the task by clearing its assignee, then remove the member.
+	_, err = env.client.Task.UpdateOneID(task.ID).ClearAssignee().Save(ctx)
+	if err != nil {
+		t.Fatalf("clear task assignee: %v", err)
+	}
+
+	removeResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodDelete,
+		memberPath,
+		adminToken,
+		"",
+		nil,
+	)
+	if removeResponse.Code != http.StatusOK {
+		t.Fatalf(
+			"remove project member: expected 200, got %d: %s",
+			removeResponse.Code,
+			removeResponse.Body.String(),
+		)
+	}
+
+	exists, err := env.client.ProjectMember.Query().
+		Where(
+			projectmembermodel.TenantIDEQ(env.tenantA.ID),
+			projectmembermodel.ProjectIDEQ(project.ID),
+			projectmembermodel.UserIDEQ(env.memberA.ID),
+		).
+		Exist(ctx)
+	if err != nil {
+		t.Fatalf("verify membership removal: %v", err)
+	}
+	if exists {
+		t.Fatal("project membership still exists after successful removal")
+	}
+}
+
+func TestProjectMemberEndpointsEnforceTenantIsolation(t *testing.T) {
+	env := newSecurityTestEnv(t)
+	adminToken := tokenForUser(t, env.adminA, env.tenantA.ID.String())
+	foreignProjectPath := "/api/v1/projects/" + env.projectB.ID.String()
+
+	addResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodPost,
+		foreignProjectPath+"/members",
+		adminToken,
+		"",
+		map[string]any{"user_id": env.memberA.ID.String()},
+	)
+	if addResponse.Code != http.StatusNotFound {
+		t.Fatalf(
+			"cross-tenant member addition: expected 404, got %d: %s",
+			addResponse.Code,
+			addResponse.Body.String(),
+		)
+	}
+
+	listResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodGet,
+		foreignProjectPath+"/members",
+		adminToken,
+		"",
+		nil,
+	)
+	if listResponse.Code != http.StatusNotFound {
+		t.Fatalf(
+			"cross-tenant member listing: expected 404, got %d: %s",
+			listResponse.Code,
+			listResponse.Body.String(),
+		)
+	}
+}
+
+func TestTeamMemberCannotManageProjectMembers(t *testing.T) {
+	env := newSecurityTestEnv(t)
+	ctx := context.Background()
+
+	project, err := env.client.Project.Create().
+		SetTenantID(env.tenantA.ID).
+		SetManagerID(env.managerA.ID).
+		SetName("Team Member Authorization Test").
+		SetStatus(projectmodel.Status("ACTIVE")).
+		SetPriority(projectmodel.Priority("MEDIUM")).
+		Save(ctx)
+	if err != nil {
+		t.Fatalf("create project for authorization test: %v", err)
+	}
+
+	memberToken := tokenForUser(t, env.memberA, env.tenantA.ID.String())
+	membersPath := "/api/v1/projects/" + project.ID.String() + "/members"
+
+	addResponse := performSecurityRequest(
+		t,
+		env.router,
+		http.MethodPost,
+		membersPath,
+		memberToken,
+		"",
+		map[string]any{"user_id": env.managerA.ID.String()},
+	)
+	if addResponse.Code != http.StatusForbidden {
+		t.Fatalf(
+			"Team Member add request: expected 403, got %d: %s",
+			addResponse.Code,
+			addResponse.Body.String(),
+		)
 	}
 }
 

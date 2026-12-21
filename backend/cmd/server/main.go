@@ -374,6 +374,35 @@ func run() error {
 			projectHandler.Get,
 		)
 
+		// List members belonging to a project.
+		// All authorized project roles can view members.
+		projectRoutes.GET(
+			"/:id/members",
+			projectHandler.ListMembers,
+		)
+
+		// Add an existing organization user to a project.
+		// Only organization admins and project managers can add members.
+		projectRoutes.POST(
+			"/:id/members",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			projectHandler.AddMember,
+		)
+
+		// Remove a member from a project.
+		// Only organization admins and project managers can remove members.
+		projectRoutes.DELETE(
+			"/:id/members/:user_id",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
+			projectHandler.RemoveMember,
+		)
+
 		// Create a project.
 		projectRoutes.POST(
 			"",
@@ -417,43 +446,53 @@ func run() error {
 	//
 	// Auth verifies the user's identity.
 	// SupportAccess establishes the authorized tenant context.
-	// Only organization admins can manage tenant users.
+	//
+	// Organization Admins can manage organization users.
+	// Project Managers can only list active TEAM_MEMBER accounts.
 	userRoutes := router.Group("/api/v1/users")
 
 	userRoutes.Use(
 		middleware.Auth(client, cfg.JWTSecret),
 		middleware.SupportAccess(client),
-		middleware.RequireRole("ORG_ADMIN"),
 	)
 
 	{
 		// List users belonging to the authenticated tenant.
+		// Project Manager results are restricted inside UserHandler.List.
 		userRoutes.GET(
 			"",
+			middleware.RequireRole(
+				"ORG_ADMIN",
+				"PROJECT_MANAGER",
+			),
 			userHandler.List,
 		)
 
-		// Retrieve one user belonging to the authenticated tenant.
+		// Retrieve one user: Organization Admin only.
 		userRoutes.GET(
 			"/:id",
+			middleware.RequireRole("ORG_ADMIN"),
 			userHandler.Get,
 		)
 
-		// Create a user inside the authenticated organization.
+		// Create a user: Organization Admin only.
 		userRoutes.POST(
 			"",
+			middleware.RequireRole("ORG_ADMIN"),
 			userHandler.Create,
 		)
 
-		// Update an organization user's details.
+		// Update a user's details: Organization Admin only.
 		userRoutes.PUT(
 			"/:id",
+			middleware.RequireRole("ORG_ADMIN"),
 			userHandler.Update,
 		)
 
-		// Safely deactivate an organization user.
+		// Deactivate a user: Organization Admin only.
 		userRoutes.DELETE(
 			"/:id",
+			middleware.RequireRole("ORG_ADMIN"),
 			userHandler.Delete,
 		)
 	}

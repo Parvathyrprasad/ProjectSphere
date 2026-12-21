@@ -38,7 +38,6 @@ func (s *ProjectService) List(
 	tenantID uuid.UUID,
 	params repository.ProjectListParams,
 ) (*ProjectListResult, error) {
-
 	if s.repository == nil {
 		return nil, fmt.Errorf("project repository is not configured")
 	}
@@ -82,7 +81,6 @@ func (s *ProjectService) Get(
 	tenantID uuid.UUID,
 	projectID uuid.UUID,
 ) (*ent.Project, error) {
-
 	if s.repository == nil {
 		return nil, fmt.Errorf("project repository is not configured")
 	}
@@ -113,7 +111,6 @@ func (s *ProjectService) Create(
 	ctx context.Context,
 	params repository.ProjectCreateParams,
 ) (*ent.Project, error) {
-
 	if s.repository == nil {
 		return nil, fmt.Errorf("project repository is not configured")
 	}
@@ -147,7 +144,6 @@ func (s *ProjectService) Update(
 	ctx context.Context,
 	params repository.ProjectUpdateParams,
 ) (*ent.Project, error) {
-
 	if s.repository == nil {
 		return nil, fmt.Errorf("project repository is not configured")
 	}
@@ -180,7 +176,6 @@ func (s *ProjectService) Delete(
 	ctx context.Context,
 	params repository.ProjectDeleteParams,
 ) error {
-
 	if s.repository == nil {
 		return fmt.Errorf("project repository is not configured")
 	}
@@ -199,6 +194,103 @@ func (s *ProjectService) Delete(
 
 	if err := s.repository.Delete(ctx, params); err != nil {
 		return fmt.Errorf("deleting project: %w", err)
+	}
+
+	return nil
+}
+
+// ListMembers retrieves members belonging to a tenant's project.
+func (s *ProjectService) ListMembers(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	projectID uuid.UUID,
+) ([]*ent.ProjectMember, error) {
+	if s.repository == nil {
+		return nil, fmt.Errorf("project repository is not configured")
+	}
+
+	if tenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if projectID == uuid.Nil {
+		return nil, fmt.Errorf("valid project ID is required")
+	}
+
+	members, err := s.repository.ListMembers(
+		ctx,
+		tenantID,
+		projectID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("listing project members: %w", err)
+	}
+
+	return members, nil
+}
+
+// AddMember adds an existing organization user to a project.
+// TenantID and ActorID must come from verified authentication context.
+func (s *ProjectService) AddMember(
+	ctx context.Context,
+	params repository.ProjectMemberCreateParams,
+) (*ent.ProjectMember, error) {
+	if s.repository == nil {
+		return nil, fmt.Errorf("project repository is not configured")
+	}
+
+	if params.TenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if params.ActorID == uuid.Nil {
+		return nil, fmt.Errorf("valid authenticated user ID is required")
+	}
+
+	if params.ProjectID == uuid.Nil {
+		return nil, fmt.Errorf("valid project ID is required")
+	}
+
+	if params.UserID == uuid.Nil {
+		return nil, fmt.Errorf("valid member user ID is required")
+	}
+
+	member, err := s.repository.AddMember(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("adding project member: %w", err)
+	}
+
+	return member, nil
+}
+
+// RemoveMember removes a user from a project.
+// TenantID and ActorID must come from verified authentication context.
+func (s *ProjectService) RemoveMember(
+	ctx context.Context,
+	params repository.ProjectMemberDeleteParams,
+) error {
+	if s.repository == nil {
+		return fmt.Errorf("project repository is not configured")
+	}
+
+	if params.TenantID == uuid.Nil {
+		return fmt.Errorf("valid tenant ID is required")
+	}
+
+	if params.ActorID == uuid.Nil {
+		return fmt.Errorf("valid authenticated user ID is required")
+	}
+
+	if params.ProjectID == uuid.Nil {
+		return fmt.Errorf("valid project ID is required")
+	}
+
+	if params.UserID == uuid.Nil {
+		return fmt.Errorf("valid member user ID is required")
+	}
+
+	if err := s.repository.RemoveMember(ctx, params); err != nil {
+		return fmt.Errorf("removing project member: %w", err)
 	}
 
 	return nil
