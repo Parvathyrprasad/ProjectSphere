@@ -28,11 +28,16 @@ func NewTenantHandler(tenantService *service.TenantService) *TenantHandler {
 	}
 }
 
-// createTenantRequest represents a new organization.
+// createTenantRequest represents a new organization
+// and its first Organization Admin.
 type createTenantRequest struct {
-	Name         string `json:"name" binding:"required"`
+	Name         string `json:"name" binding:"required,max=120"`
 	Slug         string `json:"slug" binding:"required"`
 	ContactEmail string `json:"contact_email" binding:"required,email"`
+
+	AdminFullName string `json:"admin_full_name" binding:"required,max=120"`
+	AdminEmail    string `json:"admin_email" binding:"required,email"`
+	AdminPassword string `json:"admin_password" binding:"required,min=8"`
 }
 
 // updateTenantStatusRequest represents a tenant status update.
@@ -59,6 +64,7 @@ func parseTenantListParams(
 				"page must be a positive integer",
 			)
 		}
+
 		params.Page = page
 	}
 
@@ -133,15 +139,15 @@ func (h *TenantHandler) List(c *gin.Context) {
 	})
 }
 
-// Create creates a new tenant.
+// Create creates a new organization and its first Organization Admin.
 //
 // @Summary Create tenant
-// @Description Creates a new organization. Super Admin only.
+// @Description Creates an organization and its first Organization Admin. Super Admin only.
 // @Tags admin-tenants
 // @Security BearerAuth
 // @Accept json
 // @Produce json
-// @Param request body createTenantRequest true "Tenant details"
+// @Param request body createTenantRequest true "Organization and admin details"
 // @Success 201 {object} map[string]interface{}
 // @Failure 400 {object} response.ErrorEnvelope
 // @Failure 401 {object} response.ErrorEnvelope
@@ -164,21 +170,39 @@ func (h *TenantHandler) Create(c *gin.Context) {
 
 	actorID, err := authenticatedUserID(c)
 	if err != nil {
-		response.Unauthorized(c, "Valid authenticated user is required")
+		response.Unauthorized(
+			c,
+			"Valid authenticated user is required",
+		)
 		return
 	}
 
 	createdTenant, err := h.service.Create(
 		c.Request.Context(),
-		repository.TenantCreateParams{
-			ActorID:      actorID,
-			Name:         req.Name,
-			Slug:         req.Slug,
-			ContactEmail: req.ContactEmail,
+		service.TenantCreateParams{
+			ActorID:       actorID,
+			Name:          req.Name,
+			Slug:          req.Slug,
+			ContactEmail:  req.ContactEmail,
+			AdminFullName: req.AdminFullName,
+			AdminEmail:    req.AdminEmail,
+			AdminPassword: req.AdminPassword,
 		},
 	)
 
 	if err != nil {
+		// Return a conflict when the first admin email is already registered.
+		if errors.Is(err, repository.ErrTenantAdminEmailExists) {
+			response.WriteError(
+				c,
+				http.StatusConflict,
+				"ADMIN_EMAIL_CONFLICT",
+				"An account with this admin email already exists",
+			)
+			return
+		}
+
+		// Return a conflict for duplicate organization records.
 		if ent.IsConstraintError(err) {
 			response.WriteError(
 				c,
@@ -190,7 +214,7 @@ func (h *TenantHandler) Create(c *gin.Context) {
 		}
 
 		slog.Error(
-			"creating tenant failed",
+			"creating tenant and first admin failed",
 			"error", err,
 			"actor_id", actorID,
 		)
@@ -199,8 +223,9 @@ func (h *TenantHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// Never include the admin password or password hash in this response.
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "Tenant created successfully",
+		"message": "Organization and first admin created successfully",
 		"tenant":  dto.ToTenantResponse(createdTenant),
 	})
 }
@@ -243,7 +268,10 @@ func (h *TenantHandler) UpdateStatus(c *gin.Context) {
 
 	actorID, err := authenticatedUserID(c)
 	if err != nil {
-		response.Unauthorized(c, "Valid authenticated user is required")
+		response.Unauthorized(
+			c,
+			"Valid authenticated user is required",
+		)
 		return
 	}
 

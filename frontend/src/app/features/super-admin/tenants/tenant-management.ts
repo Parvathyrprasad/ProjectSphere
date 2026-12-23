@@ -1,3 +1,4 @@
+
 import {
   Component,
   computed,
@@ -190,10 +191,11 @@ export class TenantManagementComponent implements OnInit {
   readonly formError = signal<string | null>(null);
 
   // =====================================================
-  // CREATE ORGANIZATION FORM
+  // CREATE ORGANIZATION AND FIRST ADMIN FORM
   // =====================================================
 
   readonly createForm = this.fb.nonNullable.group({
+    // Organization details.
     name: [
       '',
       [
@@ -215,6 +217,32 @@ export class TenantManagementComponent implements OnInit {
       [
         Validators.required,
         Validators.email,
+      ],
+    ],
+
+    // First organization administrator details.
+    admin_full_name: [
+      '',
+      [
+        Validators.required,
+        Validators.maxLength(120),
+      ],
+    ],
+
+    admin_email: [
+      '',
+      [
+        Validators.required,
+        Validators.email,
+      ],
+    ],
+
+    admin_password: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(8),
+        Validators.maxLength(72),
       ],
     ],
   });
@@ -347,15 +375,23 @@ export class TenantManagementComponent implements OnInit {
     this.createModalOpen.set(false);
     this.formError.set(null);
 
+    this.resetCreateForm();
+  }
+
+  // Reset all organization and admin form fields.
+  private resetCreateForm(): void {
     this.createForm.reset({
       name: '',
       slug: '',
       contact_email: '',
+      admin_full_name: '',
+      admin_email: '',
+      admin_password: '',
     });
   }
 
   // =====================================================
-  // CREATE ORGANIZATION
+  // CREATE ORGANIZATION AND FIRST ADMIN
   // =====================================================
 
   createTenant(): void {
@@ -367,8 +403,17 @@ export class TenantManagementComponent implements OnInit {
       return;
     }
 
-    const request: CreateTenantRequest =
-      this.createForm.getRawValue();
+    const values = this.createForm.getRawValue();
+
+    // Construct the complete request for the backend.
+    const request: CreateTenantRequest = {
+      name: values.name.trim(),
+      slug: values.slug.trim().toLowerCase(),
+      contact_email: values.contact_email.trim().toLowerCase(),
+      admin_full_name: values.admin_full_name.trim(),
+      admin_email: values.admin_email.trim().toLowerCase(),
+      admin_password: values.admin_password,
+    };
 
     this.isCreating.set(true);
     this.formError.set(null);
@@ -380,11 +425,8 @@ export class TenantManagementComponent implements OnInit {
 
         this.successMessage.set(response.message);
 
-        this.createForm.reset({
-          name: '',
-          slug: '',
-          contact_email: '',
-        });
+        // Clear the password and all other form values.
+        this.resetCreateForm();
 
         this.page.set(1);
         this.loadTenants();
@@ -473,18 +515,20 @@ export class TenantManagementComponent implements OnInit {
   // =====================================================
 
   private getErrorMessage(error: unknown): string {
-    if (
-      error instanceof HttpErrorResponse &&
-      typeof error.error?.error?.message === 'string'
-    ) {
-      return error.error.error.message;
-    }
+    if (error instanceof HttpErrorResponse) {
+      const apiMessage = error.error?.error?.message;
 
-    if (
-      error instanceof HttpErrorResponse &&
-      error.status === 0
-    ) {
-      return 'Cannot connect to the backend. Check that the Go server is running.';
+      if (typeof apiMessage === 'string') {
+        return apiMessage;
+      }
+
+      if (error.status === 409) {
+        return 'The organization slug or administrator email is already in use.';
+      }
+
+      if (error.status === 0) {
+        return 'Cannot connect to the backend. Check that the Go server is running.';
+      }
     }
 
     return 'Something went wrong. Please try again.';

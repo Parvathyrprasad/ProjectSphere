@@ -1,4 +1,3 @@
-
 export type TenantStatus = 'ACTIVE' | 'INACTIVE';
 
 export interface Tenant {
@@ -22,6 +21,9 @@ export interface CreateTenantRequest {
   name: string;
   slug: string;
   contact_email: string;
+  admin_full_name: string;
+  admin_email: string;
+  admin_password: string;
 }
 
 export interface CreateTenantResponse {
