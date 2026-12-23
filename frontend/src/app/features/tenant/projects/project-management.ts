@@ -1,3 +1,4 @@
+
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -27,6 +28,10 @@ import {
   UpdateProjectRequest,
 } from '../../../core/models/project.model';
 import { AuthService } from '../../../core/services/auth.service';
+import {
+  AvailableProjectMember,
+  ProjectMember,
+} from '../../../core/services/project.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { UserService } from '../../../core/services/user.service';
 
@@ -91,9 +96,25 @@ export class ProjectManagementComponent implements OnInit {
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
 
-  // Modal states.
+  // Project form and delete modal states.
   readonly showFormModal = signal(false);
   readonly deleteTarget = signal<Project | null>(null);
+
+  // Project membership modal and data.
+  readonly membersProject = signal<Project | null>(null);
+  readonly projectMembers = signal<ProjectMember[]>([]);
+  readonly availableMembers = signal<AvailableProjectMember[]>([]);
+  readonly selectedMemberId = signal('');
+
+  // Membership loading and action states.
+  readonly membersLoading = signal(false);
+  readonly availableMembersLoading = signal(false);
+  readonly addingMember = signal(false);
+  readonly removingMemberId = signal<string | null>(null);
+
+  // Membership-specific notifications.
+  readonly membersError = signal('');
+  readonly membersSuccess = signal('');
 
   // Currently edited project.
   readonly editingProjectId = signal<string | null>(null);
@@ -482,6 +503,171 @@ export class ProjectManagementComponent implements OnInit {
         'Unable to save the project.',
       ),
     );
+  }
+
+  // Open the member-management modal for a project.
+  openManageMembers(project: Project): void {
+    this.membersProject.set(project);
+    this.projectMembers.set([]);
+    this.availableMembers.set([]);
+    this.selectedMemberId.set('');
+    this.membersError.set('');
+    this.membersSuccess.set('');
+
+    this.loadProjectMembers(project.id);
+    this.loadAvailableProjectMembers(project.id);
+  }
+
+  // Close the member-management modal.
+  closeManageMembers(): void {
+    if (this.addingMember() || this.removingMemberId()) {
+      return;
+    }
+
+    this.membersProject.set(null);
+    this.projectMembers.set([]);
+    this.availableMembers.set([]);
+    this.selectedMemberId.set('');
+    this.membersError.set('');
+    this.membersSuccess.set('');
+  }
+
+  // Load the users who are already members of the selected project.
+  private loadProjectMembers(projectId: string): void {
+    this.membersLoading.set(true);
+    this.membersError.set('');
+
+    this.projectService.getProjectMembers(projectId).subscribe({
+      next: (response) => {
+        if (this.membersProject()?.id !== projectId) {
+          return;
+        }
+
+        this.projectMembers.set(response.members);
+        this.membersLoading.set(false);
+      },
+      error: (error: unknown) => {
+        if (this.membersProject()?.id !== projectId) {
+          return;
+        }
+
+        this.membersLoading.set(false);
+        this.membersError.set(
+          this.getErrorMessage(error, 'Unable to load project members.'),
+        );
+      },
+    });
+  }
+
+  // Load active organization Team Members who are not yet project members.
+  private loadAvailableProjectMembers(projectId: string): void {
+    this.availableMembersLoading.set(true);
+    this.membersError.set('');
+
+    this.projectService.getAvailableProjectMembers(projectId).subscribe({
+      next: (response) => {
+        if (this.membersProject()?.id !== projectId) {
+          return;
+        }
+
+        this.availableMembers.set(response.users);
+        this.availableMembersLoading.set(false);
+      },
+      error: (error: unknown) => {
+        if (this.membersProject()?.id !== projectId) {
+          return;
+        }
+
+        this.availableMembersLoading.set(false);
+        this.membersError.set(
+          this.getErrorMessage(
+            error,
+            'Unable to load available Team Members.',
+          ),
+        );
+      },
+    });
+  }
+
+  // Add the selected active Team Member to the project.
+  addSelectedProjectMember(): void {
+    const project = this.membersProject();
+    const userId = this.selectedMemberId();
+
+    if (!project || !userId || this.addingMember()) {
+      return;
+    }
+
+    this.addingMember.set(true);
+    this.membersError.set('');
+    this.membersSuccess.set('');
+
+    this.projectService.addProjectMember(project.id, userId).subscribe({
+      next: (response) => {
+        this.addingMember.set(false);
+        this.selectedMemberId.set('');
+        this.membersSuccess.set(
+          response.message || 'Team Member added to the project.',
+        );
+
+        this.loadProjectMembers(project.id);
+        this.loadAvailableProjectMembers(project.id);
+      },
+      error: (error: unknown) => {
+        this.addingMember.set(false);
+        this.membersError.set(
+          this.getErrorMessage(error, 'Unable to add this Team Member.'),
+        );
+      },
+    });
+  }
+
+  // Remove a Team Member from the selected project.
+  removeProjectMember(member: ProjectMember): void {
+    const project = this.membersProject();
+
+    if (
+      !project ||
+      member.user_id === project.manager_id ||
+      this.removingMemberId()
+    ) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Remove ${member.full_name} from ${project.name}?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.removingMemberId.set(member.user_id);
+    this.membersError.set('');
+    this.membersSuccess.set('');
+
+    this.projectService
+      .removeProjectMember(project.id, member.user_id)
+      .subscribe({
+        next: (response) => {
+          this.removingMemberId.set(null);
+          this.membersSuccess.set(
+            response.message || 'Team Member removed from the project.',
+          );
+
+          this.loadProjectMembers(project.id);
+          this.loadAvailableProjectMembers(project.id);
+        },
+        error: (error: unknown) => {
+          this.removingMemberId.set(null);
+          this.membersError.set(
+            this.getErrorMessage(
+              error,
+              'Unable to remove this Team Member. Reassign their project tasks first.',
+            ),
+          );
+        },
+      });
   }
 
   // Ask for confirmation before deleting a project.

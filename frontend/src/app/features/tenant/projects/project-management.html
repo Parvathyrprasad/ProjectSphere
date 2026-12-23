@@ -1,3 +1,4 @@
+
 <div class="projects-page">
 
   <!-- Page heading -->
@@ -218,6 +219,17 @@
                         aria-label="Edit project"
                       >
                         Edit
+                      </button>
+                    }
+
+                    @if (canManageProjects()) {
+                      <button
+                        type="button"
+                        class="action-button manage-members-button"
+                        (click)="openManageMembers(project)"
+                        aria-label="Manage project members"
+                      >
+                        Members
                       </button>
                     }
 
@@ -588,6 +600,162 @@
           </div>
 
         </form>
+      </section>
+    </div>
+  }
+
+  <!-- Project Members Modal -->
+  @if (membersProject(); as project) {
+    <div
+      class="modal-backdrop"
+      (click)="closeManageMembers()"
+    >
+      <section
+        class="project-modal members-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="members-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="modal-header">
+          <div>
+            <p class="modal-eyebrow">PROJECT MANAGEMENT</p>
+            <h2 id="members-modal-title">Manage Members</h2>
+            <p>{{ project.name }}</p>
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Close member management"
+            [disabled]="addingMember() || !!removingMemberId()"
+            (click)="closeManageMembers()"
+          >
+            ×
+          </button>
+        </div>
+
+        @if (membersError()) {
+          <div class="alert alert-error member-modal-message" role="alert">
+            {{ membersError() }}
+          </div>
+        }
+
+        @if (membersSuccess()) {
+          <div class="alert alert-success member-modal-message" role="status">
+            {{ membersSuccess() }}
+          </div>
+        }
+
+        <section class="member-add-section">
+          <div class="member-section-heading">
+            <div>
+              <h3>Add Team Member</h3>
+              <p>Choose an active Team Member from your organization.</p>
+            </div>
+          </div>
+
+          @if (availableMembersLoading()) {
+            <p class="member-loading-hint" role="status">
+              Loading available Team Members...
+            </p>
+          } @else {
+            <div class="member-add-controls">
+              <select
+                aria-label="Select a Team Member to add"
+                [ngModel]="selectedMemberId()"
+                (ngModelChange)="selectedMemberId.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+                [disabled]="addingMember() || availableMembers().length === 0"
+              >
+                <option value="">Select a Team Member</option>
+                @for (user of availableMembers(); track user.id) {
+                  <option [value]="user.id">
+                    {{ user.full_name }} ({{ user.email }})
+                  </option>
+                }
+              </select>
+
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="!selectedMemberId() || addingMember()"
+                (click)="addSelectedProjectMember()"
+              >
+                {{ addingMember() ? 'Adding...' : 'Add Member' }}
+              </button>
+            </div>
+
+            @if (availableMembers().length === 0) {
+              <p class="field-hint member-empty-hint">
+                There are no additional active Team Members available to add.
+              </p>
+            }
+          }
+        </section>
+
+        <section class="member-list-section">
+          <div class="member-section-heading">
+            <div>
+              <h3>Project Members</h3>
+              <p>{{ projectMembers().length }} member(s) assigned to this project.</p>
+            </div>
+          </div>
+
+          @if (membersLoading()) {
+            <div class="member-loading-state" role="status">
+              <span class="spinner"></span>
+              <p>Loading project members...</p>
+            </div>
+          } @else if (projectMembers().length === 0) {
+            <div class="empty-members-state">
+              <strong>No Team Members added yet</strong>
+              <p>Add a Team Member above before assigning tasks to them.</p>
+            </div>
+          } @else {
+            <div class="member-list">
+              @for (member of projectMembers(); track member.user_id) {
+                <div class="member-row">
+                  <div class="member-avatar" aria-hidden="true">
+                    {{ member.full_name.charAt(0).toUpperCase() }}
+                  </div>
+
+                  <div class="member-details">
+                    <strong>{{ member.full_name }}</strong>
+                    <span>{{ member.email }}</span>
+                    <small>{{ member.role.replace('_', ' ') }}</small>
+                  </div>
+
+                  <div class="member-row-actions">
+                    @if (member.user_id === project.manager_id) {
+                      <span class="member-manager-label">Project Manager</span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="action-button delete-button"
+                        [disabled]="!!removingMemberId()"
+                        (click)="removeProjectMember(member)"
+                      >
+                        {{ removingMemberId() === member.user_id ? 'Removing...' : 'Remove' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="addingMember() || !!removingMemberId()"
+            (click)="closeManageMembers()"
+          >
+            Close
+          </button>
+        </div>
       </section>
     </div>
   }
