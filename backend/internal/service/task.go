@@ -54,7 +54,6 @@ func (s *TaskService) List(
 	params.SortBy = strings.ToLower(strings.TrimSpace(params.SortBy))
 	params.SortOrder = strings.ToLower(strings.TrimSpace(params.SortOrder))
 
-	// Apply pagination defaults.
 	if params.Page < 1 {
 		params.Page = 1
 	}
@@ -71,21 +70,18 @@ func (s *TaskService) List(
 		params.PageSize = 100
 	}
 
-	// Validate task status filter.
 	if params.Status != "" {
 		if err := validateTaskStatus(params.Status); err != nil {
 			return nil, err
 		}
 	}
 
-	// Validate task priority filter.
 	if params.Priority != "" {
 		if err := validateTaskPriority(params.Priority); err != nil {
 			return nil, err
 		}
 	}
 
-	// Validate sorting.
 	if params.SortBy == "" {
 		params.SortBy = "created_at"
 	}
@@ -174,7 +170,6 @@ func (s *TaskService) Create(
 		return nil, fmt.Errorf("valid project ID is required")
 	}
 
-	// Normalize user-provided values.
 	params.Title = strings.TrimSpace(params.Title)
 	params.Description = strings.TrimSpace(params.Description)
 	params.Status = strings.ToUpper(strings.TrimSpace(params.Status))
@@ -211,8 +206,7 @@ func (s *TaskService) Create(
 }
 
 // Update updates an existing task.
-// This operation uses full-update semantics: title, status and priority
-// must be supplied. A nil assignee or due date clears that value.
+// This operation uses full-update semantics.
 func (s *TaskService) Update(
 	ctx context.Context,
 	params repository.TaskUpdateParams,
@@ -234,7 +228,6 @@ func (s *TaskService) Update(
 		return nil, fmt.Errorf("valid task ID is required")
 	}
 
-	// Normalize user-provided values.
 	params.Title = strings.TrimSpace(params.Title)
 	params.Description = strings.TrimSpace(params.Description)
 	params.Status = strings.ToUpper(strings.TrimSpace(params.Status))
@@ -261,6 +254,45 @@ func (s *TaskService) Update(
 	)
 	if err != nil {
 		return nil, fmt.Errorf("updating task: %w", err)
+	}
+
+	return updatedTask, nil
+}
+
+// UpdateStatus allows an assigned Team Member to update only their task status.
+func (s *TaskService) UpdateStatus(
+	ctx context.Context,
+	params repository.TaskStatusUpdateParams,
+) (*ent.Task, error) {
+
+	if s.repository == nil {
+		return nil, fmt.Errorf("task repository is not configured")
+	}
+
+	if params.TenantID == uuid.Nil {
+		return nil, fmt.Errorf("valid tenant ID is required")
+	}
+
+	if params.ActorID == uuid.Nil {
+		return nil, fmt.Errorf("valid authenticated actor ID is required")
+	}
+
+	if params.TaskID == uuid.Nil {
+		return nil, fmt.Errorf("valid task ID is required")
+	}
+
+	params.Status = strings.ToUpper(strings.TrimSpace(params.Status))
+
+	if err := validateTaskStatus(params.Status); err != nil {
+		return nil, err
+	}
+
+	updatedTask, err := s.repository.UpdateStatus(
+		ctx,
+		params,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("updating task status: %w", err)
 	}
 
 	return updatedTask, nil

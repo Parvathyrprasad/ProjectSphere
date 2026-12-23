@@ -589,6 +589,13 @@ func run() error {
 			taskHandler.Update,
 		)
 
+		// Team Members can update the status of their own assigned tasks.
+		taskRoutes.PATCH(
+			"/:id/status",
+			middleware.RequireRole("TEAM_MEMBER"),
+			taskHandler.UpdateStatus,
+		)
+
 		// Delete tasks: organization admins and project managers.
 		taskRoutes.DELETE(
 			"/:id",

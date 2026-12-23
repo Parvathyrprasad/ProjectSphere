@@ -69,9 +69,45 @@
           [class.status-review]="currentTask.status === 'REVIEW'"
           [class.status-done]="currentTask.status === 'DONE'"
         >
-          {{ currentTask.status.replace('_', ' ') }}
+          {{ formatStatus(currentTask.status) }}
         </span>
       </div>
+
+      <!-- Team Member status update -->
+      @if (canUpdateTaskStatus(currentTask)) {
+        <div class="status-update-panel">
+          <div class="status-update-description">
+            <strong>Update your task status</strong>
+            <p>
+              Change the progress status of your assigned task.
+            </p>
+          </div>
+
+          <div class="status-update-control">
+            <label for="task-status">Current status</label>
+
+            <select
+              id="task-status"
+              class="status-select"
+              [value]="currentTask.status"
+              [disabled]="statusUpdating()"
+              (change)="updateTaskStatus($event)"
+            >
+              @for (status of statusOptions; track status) {
+                <option [value]="status">
+                  {{ formatStatus(status) }}
+                </option>
+              }
+            </select>
+
+            @if (statusUpdating()) {
+              <span class="status-saving" role="status">
+                Updating status...
+              </span>
+            }
+          </div>
+        </div>
+      }
 
       <p class="task-description">
         {{ currentTask.description || 'No description provided.' }}
@@ -168,6 +204,7 @@
       >
         <div class="form-group">
           <label for="comment-body">Add a comment</label>
+
           <textarea
             id="comment-body"
             formControlName="body"
@@ -314,6 +351,7 @@
         The task could not be loaded. It may have been removed or you may
         not have permission to access it.
       </p>
+
       <button
         type="button"
         class="btn btn-secondary"

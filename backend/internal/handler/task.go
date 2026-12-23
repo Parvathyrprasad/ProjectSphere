@@ -53,6 +53,11 @@ type updateTaskRequest struct {
 	DueDate     *time.Time `json:"due_date"`
 }
 
+// updateTaskStatusRequest represents a status-only task update.
+type updateTaskStatusRequest struct {
+	Status string `json:"status" binding:"required"`
+}
+
 // List returns paginated tasks belonging to the authenticated tenant.
 //
 // @Summary List tasks
@@ -439,6 +444,103 @@ func (h *TaskHandler) Update(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Task updated successfully",
+		"task":    dto.ToTaskResponse(updatedTask),
+	})
+}
+
+// UpdateStatus allows an assigned Team Member to update only their task status.
+//
+// @Summary Update assigned task status
+// @Description Allows a Team Member to update the status of their own assigned task.
+// @Tags tasks
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "Task UUID"
+// @Param request body updateTaskStatusRequest true "New task status"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 401 {object} response.ErrorEnvelope
+// @Failure 403 {object} response.ErrorEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Failure 500 {object} response.ErrorEnvelope
+// @Router /tasks/{id}/status [patch]
+func (h *TaskHandler) UpdateStatus(c *gin.Context) {
+	if h.service == nil {
+		response.InternalServerError(c)
+		return
+	}
+
+	tenantID, err := tenantIDFromContext(c)
+	if err != nil {
+		response.Forbidden(c, "Verified tenant context is required")
+		return
+	}
+
+	actorID, err := authenticatedUserID(c)
+	if err != nil {
+		response.Unauthorized(c, "Invalid authenticated user identity")
+		return
+	}
+
+	taskID, err := taskIDFromPath(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid task ID")
+		return
+	}
+
+	var req updateTaskStatusRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid task status update request")
+		return
+	}
+
+	req.Status = strings.ToUpper(strings.TrimSpace(req.Status))
+
+	if err := validateTaskStatusRequest(req.Status); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	updatedTask, err := h.service.UpdateStatus(
+		c.Request.Context(),
+		repository.TaskStatusUpdateParams{
+			TenantID: tenantID,
+			ActorID:  actorID,
+			TaskID:   taskID,
+			Status:   req.Status,
+		},
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrTaskNotFound):
+			response.NotFound(c, "Task not found")
+
+		case errors.Is(err, repository.ErrTaskNotAssignedToActor):
+			response.Forbidden(
+				c,
+				"You can only update the status of tasks assigned to you",
+			)
+
+		default:
+			slog.Error(
+				"updating task status failed",
+				"error", err,
+				"task_id", taskID,
+				"tenant_id", tenantID,
+				"actor_id", actorID,
+			)
+
+			response.InternalServerError(c)
+		}
+
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Task status updated successfully",
 		"task":    dto.ToTaskResponse(updatedTask),
 	})
 }

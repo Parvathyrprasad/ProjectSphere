@@ -10,11 +10,17 @@ import {
   TaskListParams,
   TaskListResponse,
   TaskResponse,
+  TaskStatus,
   UpdateTaskRequest,
   UpdateTaskResponse,
 } from '../models/task.model';
 
 const API_URL = 'http://localhost:8080/api/v1/tasks';
+
+export interface UpdateTaskStatusResponse {
+  message: string;
+  task: import('../models/task.model').ProjectTask;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -87,6 +93,17 @@ export class TaskService {
     return this.http.put<UpdateTaskResponse>(
       `${API_URL}/${encodeURIComponent(taskId)}`,
       request,
+    );
+  }
+
+  // Update only the status of a task assigned to the current Team Member.
+  updateTaskStatus(
+    taskId: string,
+    status: TaskStatus,
+  ): Observable<UpdateTaskStatusResponse> {
+    return this.http.patch<UpdateTaskStatusResponse>(
+      `${API_URL}/${encodeURIComponent(taskId)}/status`,
+      { status },
     );
   }
 
