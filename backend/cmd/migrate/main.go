@@ -19,11 +19,33 @@ import (
 const (
 	expectedDatabase = "projectsphere"
 
-	// Unique PostgreSQL advisory lock ID for ProjectSphere migrations.
+	initialBaselineVersion = "000000_initial_schema.sql"
+
 	migrationLockID int64 = 8675309
 
 	migrationTimeout = 10 * time.Minute
 )
+
+var legacyMigrationVersions = []string{
+	"000001_align_existing_schema.sql",
+	"000002_enforce_tenant_integrity.sql",
+	"000003_add_tenant_indexes.sql",
+	"000004_create_platform_settings.sql",
+}
+
+var requiredFinalTables = []string{
+	"audit_logs",
+	"notifications",
+	"platform_settings",
+	"project_members",
+	"projects",
+	"support_access_grants",
+	"task_attachments",
+	"task_comments",
+	"tasks",
+	"tenants",
+	"users",
+}
 
 type Migration struct {
 	Version string
@@ -50,7 +72,7 @@ func runMigrations() error {
 		return fmt.Errorf("DATABASE_URL is not configured")
 	}
 
-	// 2. Load and validate migration files before connecting.
+	// 2. Load migration files.
 	migrations, err := loadMigrations()
 	if err != nil {
 		return fmt.Errorf("loading migrations: %w", err)
@@ -58,7 +80,7 @@ func runMigrations() error {
 
 	log.Printf("Found %d migration file(s).", len(migrations))
 
-	// 3. Establish the database connection.
+	// 3. Connect to PostgreSQL.
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return fmt.Errorf("opening PostgreSQL connection: %w", err)
@@ -71,7 +93,7 @@ func runMigrations() error {
 	)
 	defer cancel()
 
-	// Pin one connection for the advisory lock and migrations.
+	// Pin one connection for locking and migration execution.
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("obtaining database connection: %w", err)
@@ -104,8 +126,7 @@ func runMigrations() error {
 
 	log.Printf("Connected to verified database: %s", databaseName)
 
-	// 5. Acquire a non-blocking advisory lock.
-	// This prevents another migration process from running concurrently.
+	// 5. Acquire an advisory lock.
 	var lockAcquired bool
 
 	err = conn.QueryRowContext(
@@ -124,12 +145,34 @@ func runMigrations() error {
 		)
 	}
 
-	// Release the session-level lock before closing the connection.
 	defer releaseMigrationLock(conn)
 
 	log.Println("Migration lock acquired.")
 
-	// 6. Create the migration history table.
+	// 6. Inspect the database BEFORE creating migration history.
+	//
+	// This distinguishes an empty database from an existing database
+	// that has not been registered with the migration runner.
+
+	historyTableExisted, err := migrationHistoryTableExists(ctx, conn)
+	if err != nil {
+		return fmt.Errorf("checking migration history table: %w", err)
+	}
+
+	applicationTableCount, err := countApplicationTables(ctx, conn)
+	if err != nil {
+		return fmt.Errorf("checking existing application tables: %w", err)
+	}
+
+	if !historyTableExisted && applicationTableCount > 0 {
+		return fmt.Errorf(
+			"safety check failed: found %d existing application tables "+
+				"without schema_migrations; refusing to initialize this database",
+			applicationTableCount,
+		)
+	}
+
+	// 7. Create migration history if necessary.
 	_, err = conn.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version VARCHAR(255) PRIMARY KEY,
@@ -141,7 +184,28 @@ func runMigrations() error {
 		return fmt.Errorf("creating schema_migrations table: %w", err)
 	}
 
-	// 7. Apply migrations in alphabetical order.
+	// 8. Handle the initial baseline safely.
+	//
+	// Fresh database:
+	//     The baseline will execute normally.
+	//
+	// Existing fully migrated database:
+	//     The baseline is recorded as adopted, not executed.
+	//
+	// Partially initialized database:
+	//     Stop rather than guessing.
+
+	if err := ensureBaselineCompatibility(
+		ctx,
+		conn,
+		migrations,
+		historyTableExisted,
+		applicationTableCount,
+	); err != nil {
+		return err
+	}
+
+	// 9. Execute migrations in alphabetical order.
 	for _, migration := range migrations {
 		applied, err := isMigrationApplied(
 			ctx,
@@ -172,6 +236,281 @@ func runMigrations() error {
 	}
 
 	log.Println("All database migrations completed successfully.")
+
+	return nil
+}
+
+// migrationHistoryTableExists checks whether schema_migrations existed
+// before this migration run started.
+func migrationHistoryTableExists(
+	ctx context.Context,
+	conn *sql.Conn,
+) (bool, error) {
+	var exists bool
+
+	err := conn.QueryRowContext(
+		ctx,
+		`
+		SELECT to_regclass('public.schema_migrations') IS NOT NULL
+		`,
+	).Scan(&exists)
+
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+
+// countApplicationTables counts public tables while excluding
+// schema_migrations.
+func countApplicationTables(
+	ctx context.Context,
+	conn *sql.Conn,
+) (int, error) {
+	var count int
+
+	err := conn.QueryRowContext(
+		ctx,
+		`
+		SELECT COUNT(*)
+		FROM information_schema.tables
+		WHERE table_schema = 'public'
+		  AND table_type = 'BASE TABLE'
+		  AND table_name <> 'schema_migrations'
+		`,
+	).Scan(&count)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
+// ensureBaselineCompatibility decides whether the initial baseline
+// can run, must be adopted, or must be rejected.
+func ensureBaselineCompatibility(
+	ctx context.Context,
+	conn *sql.Conn,
+	migrations []Migration,
+	historyTableExisted bool,
+	applicationTableCount int,
+) error {
+
+	baselineExists := false
+
+	for _, migration := range migrations {
+		if migration.Version == initialBaselineVersion {
+			baselineExists = true
+			break
+		}
+	}
+
+	// Preserve the existing runner behavior until the baseline
+	// migration file is actually installed.
+	if !baselineExists {
+		return nil
+	}
+
+	baselineApplied, err := isMigrationApplied(
+		ctx,
+		conn,
+		initialBaselineVersion,
+	)
+	if err != nil {
+		return fmt.Errorf("checking initial baseline history: %w", err)
+	}
+
+	appliedCount, err := countMigrationRecords(ctx, conn)
+	if err != nil {
+		return fmt.Errorf("checking migration record count: %w", err)
+	}
+
+	// A recorded baseline with no application tables is inconsistent.
+	if baselineApplied {
+		if applicationTableCount == 0 {
+			return fmt.Errorf(
+				"safety check failed: baseline is recorded as applied, " +
+					"but no application tables exist",
+			)
+		}
+
+		return nil
+	}
+
+	// A genuinely empty database may receive the baseline.
+	if applicationTableCount == 0 {
+		if appliedCount != 0 {
+			return fmt.Errorf(
+				"safety check failed: migration history contains %d records, "+
+					"but application tables are missing",
+				appliedCount,
+			)
+		}
+
+		return nil
+	}
+
+	// Existing application tables without migration history
+	// must never receive the initial baseline.
+	if !historyTableExisted {
+		return fmt.Errorf(
+			"safety check failed: existing application tables have no " +
+				"migration history; refusing to execute the initial baseline",
+		)
+	}
+
+	// A legacy database may adopt the new baseline only when
+	// all four original migrations are already recorded.
+	for _, version := range legacyMigrationVersions {
+		applied, err := isMigrationApplied(
+			ctx,
+			conn,
+			version,
+		)
+
+		if err != nil {
+			return fmt.Errorf(
+				"checking legacy migration %s: %w",
+				version,
+				err,
+			)
+		}
+
+		if !applied {
+			return fmt.Errorf(
+				"safety check failed: existing database is missing legacy "+
+					"migration %s; refusing to execute the initial baseline",
+				version,
+			)
+		}
+	}
+
+	// Verify the expected final schema before adopting the baseline.
+	if err := verifyFinalSchemaTables(ctx, conn); err != nil {
+		return fmt.Errorf(
+			"cannot adopt initial baseline: %w",
+			err,
+		)
+	}
+
+	// Record the baseline as adopted. Do NOT execute its SQL against
+	// an existing database.
+	if err := recordBaselineAdoption(ctx, conn); err != nil {
+		return fmt.Errorf(
+			"recording initial baseline adoption: %w",
+			err,
+		)
+	}
+
+	log.Printf(
+		"Adopted initial baseline for an existing database; "+
+			"baseline SQL was not executed: %s",
+		initialBaselineVersion,
+	)
+
+	return nil
+}
+
+// countMigrationRecords returns the number of recorded migrations.
+func countMigrationRecords(
+	ctx context.Context,
+	conn *sql.Conn,
+) (int, error) {
+	var count int
+
+	err := conn.QueryRowContext(
+		ctx,
+		"SELECT COUNT(*) FROM schema_migrations",
+	).Scan(&count)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
+// verifyFinalSchemaTables confirms the expected final application
+// tables exist before adopting the baseline.
+func verifyFinalSchemaTables(
+	ctx context.Context,
+	conn *sql.Conn,
+) error {
+	for _, tableName := range requiredFinalTables {
+		var exists bool
+
+		err := conn.QueryRowContext(
+			ctx,
+			`
+			SELECT EXISTS (
+				SELECT 1
+				FROM information_schema.tables
+				WHERE table_schema = 'public'
+				  AND table_type = 'BASE TABLE'
+				  AND table_name = $1
+			)
+			`,
+			tableName,
+		).Scan(&exists)
+
+		if err != nil {
+			return fmt.Errorf(
+				"checking table %s: %w",
+				tableName,
+				err,
+			)
+		}
+
+		if !exists {
+			return fmt.Errorf(
+				"required final table %q is missing",
+				tableName,
+			)
+		}
+	}
+
+	return nil
+}
+
+// recordBaselineAdoption records the baseline without executing
+// baseline SQL against an existing database.
+func recordBaselineAdoption(
+	ctx context.Context,
+	conn *sql.Conn,
+) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf(
+			"starting baseline adoption transaction: %w",
+			err,
+		)
+	}
+
+	_, err = tx.ExecContext(
+		ctx,
+		`
+		INSERT INTO schema_migrations (version)
+		VALUES ($1)
+		ON CONFLICT (version) DO NOTHING
+		`,
+		initialBaselineVersion,
+	)
+
+	if err != nil {
+		return rollbackWithError(
+			tx,
+			fmt.Errorf("recording baseline adoption: %w", err),
+		)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf(
+			"committing baseline adoption: %w",
+			err,
+		)
+	}
 
 	return nil
 }
@@ -222,7 +561,7 @@ func loadMigrations() ([]Migration, error) {
 	return migrations, nil
 }
 
-// isMigrationApplied checks the migration history table.
+// isMigrationApplied checks whether a migration is already recorded.
 func isMigrationApplied(
 	ctx context.Context,
 	conn *sql.Conn,
@@ -232,11 +571,13 @@ func isMigrationApplied(
 
 	err := conn.QueryRowContext(
 		ctx,
-		`SELECT EXISTS (
+		`
+		SELECT EXISTS (
 			SELECT 1
 			FROM schema_migrations
 			WHERE version = $1
-		)`,
+		)
+		`,
 		version,
 	).Scan(&applied)
 
@@ -247,8 +588,8 @@ func isMigrationApplied(
 	return applied, nil
 }
 
-// applyMigration executes one migration and records it
-// in the same transaction.
+// applyMigration executes one migration and records it in the same
+// transaction.
 func applyMigration(
 	ctx context.Context,
 	conn *sql.Conn,
@@ -263,7 +604,7 @@ func applyMigration(
 		)
 	}
 
-	// Execute migration SQL.
+	// Execute the migration SQL.
 	_, err = tx.ExecContext(ctx, migration.Content)
 	if err != nil {
 		return rollbackWithError(
@@ -279,8 +620,10 @@ func applyMigration(
 	// Record the migration in the same transaction.
 	_, err = tx.ExecContext(
 		ctx,
-		`INSERT INTO schema_migrations (version)
-		 VALUES ($1)`,
+		`
+		INSERT INTO schema_migrations (version)
+		VALUES ($1)
+		`,
 		migration.Version,
 	)
 
@@ -295,7 +638,7 @@ func applyMigration(
 		)
 	}
 
-	// Commit both the schema changes and migration record.
+	// Commit schema changes and migration history together.
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf(
 			"committing migration %s: %w",
@@ -325,8 +668,7 @@ func rollbackWithError(
 	return cause
 }
 
-// releaseMigrationLock releases the advisory lock using
-// a separate context so a cancelled migration can still unlock.
+// releaseMigrationLock releases the session-level advisory lock.
 func releaseMigrationLock(conn *sql.Conn) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
