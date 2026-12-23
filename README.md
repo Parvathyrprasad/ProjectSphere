@@ -472,3 +472,16 @@ Tenant isolation is enforced through authenticated tenant context, tenant-scoped
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+
+## Screenshots
+
+View the application screenshots here:
+
+[ProjectSphere Application Screenshots](docs/screenshots/)
+
+## Demo Video
+
+Watch the complete application demonstration:
+
+[ProjectSphere Demo Video](docs/demo-video/Demo.mp4)
