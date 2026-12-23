@@ -13,6 +13,7 @@ import (
 	"github.com/projectsphere/backend/ent"
 	"github.com/projectsphere/backend/ent/predicate"
 	"github.com/projectsphere/backend/ent/project"
+	"github.com/projectsphere/backend/ent/projectmember"
 	"github.com/projectsphere/backend/ent/user"
 )
 
@@ -22,7 +23,7 @@ var (
 	)
 
 	ErrProjectHasRelatedRecords = errors.New(
-		"project has tasks or members and cannot be deleted",
+		"project has tasks and cannot be deleted",
 	)
 )
 
@@ -318,6 +319,41 @@ func (r *ProjectRepository) Create(
 		return nil, fmt.Errorf("creating project: %w", err)
 	}
 
+	// Add the selected project manager as a project member.
+	_, err = tx.ProjectMember.Create().
+		SetTenantID(params.TenantID).
+		SetProjectID(createdProject.ID).
+		SetUserID(params.ManagerID).
+		SetRoleInProject("MANAGER").
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"adding project manager as a project member: %w",
+			err,
+		)
+	}
+
+	// Record the initial project membership in the audit log.
+	_, err = tx.AuditLog.Create().
+		SetTenantID(params.TenantID).
+		SetActorID(params.ActorID).
+		SetAction("project_member_added").
+		SetEntityType("project").
+		SetEntityID(createdProject.ID.String()).
+		SetMetadata(map[string]interface{}{
+			"user_id":         params.ManagerID.String(),
+			"role_in_project": "MANAGER",
+		}).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"creating project manager membership audit log: %w",
+			err,
+		)
+	}
+
 	// Create audit record within the same transaction.
 	_, err = tx.AuditLog.Create().
 		SetTenantID(params.TenantID).
@@ -488,6 +524,98 @@ func (r *ProjectRepository) Update(
 		)
 	}
 
+	// Synchronize project membership when the project manager changes.
+	if managerID != existingProject.ManagerID {
+
+		// Preserve the previous manager as a regular project member.
+		oldManagerMembership, err := tx.ProjectMember.Query().
+			Where(
+				projectmember.TenantIDEQ(params.TenantID),
+				projectmember.ProjectIDEQ(params.ProjectID),
+				projectmember.UserIDEQ(existingProject.ManagerID),
+			).
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			_, err = tx.ProjectMember.Create().
+				SetTenantID(params.TenantID).
+				SetProjectID(params.ProjectID).
+				SetUserID(existingProject.ManagerID).
+				SetRoleInProject("MEMBER").
+				Save(ctx)
+		} else if err != nil {
+			return nil, fmt.Errorf(
+				"getting previous project manager membership: %w",
+				err,
+			)
+		} else {
+			_, err = tx.ProjectMember.UpdateOneID(oldManagerMembership.ID).
+				SetRoleInProject("MEMBER").
+				Save(ctx)
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf(
+				"updating previous project manager membership: %w",
+				err,
+			)
+		}
+
+		// Register the new manager as a project member.
+		newManagerMembership, err := tx.ProjectMember.Query().
+			Where(
+				projectmember.TenantIDEQ(params.TenantID),
+				projectmember.ProjectIDEQ(params.ProjectID),
+				projectmember.UserIDEQ(managerID),
+			).
+			Only(ctx)
+
+		if ent.IsNotFound(err) {
+			_, err = tx.ProjectMember.Create().
+				SetTenantID(params.TenantID).
+				SetProjectID(params.ProjectID).
+				SetUserID(managerID).
+				SetRoleInProject("MANAGER").
+				Save(ctx)
+		} else if err != nil {
+			return nil, fmt.Errorf(
+				"getting new project manager membership: %w",
+				err,
+			)
+		} else {
+			_, err = tx.ProjectMember.UpdateOneID(newManagerMembership.ID).
+				SetRoleInProject("MANAGER").
+				Save(ctx)
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf(
+				"updating new project manager membership: %w",
+				err,
+			)
+		}
+
+		// Record the manager change in the audit log.
+		_, err = tx.AuditLog.Create().
+			SetTenantID(params.TenantID).
+			SetActorID(params.ActorID).
+			SetAction("project_manager_changed").
+			SetEntityType("project").
+			SetEntityID(params.ProjectID.String()).
+			SetMetadata(map[string]interface{}{
+				"previous_manager_id": existingProject.ManagerID.String(),
+				"new_manager_id":      managerID.String(),
+			}).
+			Save(ctx)
+
+		if err != nil {
+			return nil, fmt.Errorf(
+				"creating project manager change audit log: %w",
+				err,
+			)
+		}
+	}
+
 	// 10. Record the update in the same transaction.
 	_, err = tx.AuditLog.Create().
 		SetTenantID(params.TenantID).
@@ -521,17 +649,14 @@ func (r *ProjectRepository) Update(
 	return updatedProject, nil
 }
 
-// Delete deletes a project only when it has no tasks or members.
-// The deletion and audit record are performed in one transaction.
+// Delete deletes a tenant-owned project that has no tasks.
+// Membership records are removed automatically in the same transaction.
 func (r *ProjectRepository) Delete(
 	ctx context.Context,
 	params ProjectDeleteParams,
 ) error {
-
 	if r.client == nil {
-		return fmt.Errorf(
-			"project repository has no database client",
-		)
+		return fmt.Errorf("project repository has no database client")
 	}
 
 	if params.TenantID == uuid.Nil ||
@@ -564,7 +689,7 @@ func (r *ProjectRepository) Delete(
 		return err
 	}
 
-	// Verify that the project belongs to this tenant.
+	// Verify project ownership within the authenticated tenant.
 	existingProject, err := tx.Project.Query().
 		Where(
 			project.ID(params.ProjectID),
@@ -579,7 +704,7 @@ func (r *ProjectRepository) Delete(
 		)
 	}
 
-	// Check whether the project has tasks.
+	// Projects with tasks cannot be deleted.
 	taskCount, err := existingProject.QueryTasks().Count(ctx)
 	if err != nil {
 		return fmt.Errorf(
@@ -588,7 +713,11 @@ func (r *ProjectRepository) Delete(
 		)
 	}
 
-	// Check whether the project has members.
+	if taskCount > 0 {
+		return ErrProjectHasRelatedRecords
+	}
+
+	// Count memberships for the deletion audit record.
 	memberCount, err := existingProject.QueryMembers().Count(ctx)
 	if err != nil {
 		return fmt.Errorf(
@@ -597,12 +726,7 @@ func (r *ProjectRepository) Delete(
 		)
 	}
 
-	// Prevent deletion when related records exist.
-	if taskCount > 0 || memberCount > 0 {
-		return ErrProjectHasRelatedRecords
-	}
-
-	// Write the deletion audit event before deleting the project.
+	// Record project deletion in the same transaction.
 	_, err = tx.AuditLog.Create().
 		SetTenantID(params.TenantID).
 		SetActorID(params.ActorID).
@@ -610,9 +734,9 @@ func (r *ProjectRepository) Delete(
 		SetEntityType("project").
 		SetEntityID(existingProject.ID.String()).
 		SetMetadata(map[string]interface{}{
-			"project_name": existingProject.Name,
-			"task_count":   taskCount,
-			"member_count": memberCount,
+			"project_name":             existingProject.Name,
+			"task_count":               taskCount,
+			"removed_membership_count": memberCount,
 		}).
 		Save(ctx)
 
@@ -623,12 +747,28 @@ func (r *ProjectRepository) Delete(
 		)
 	}
 
+	// Remove project membership records before deleting the project.
+	// This includes the automatically registered project manager.
+	_, err = tx.ProjectMember.Delete().
+		Where(
+			projectmember.ProjectIDEQ(existingProject.ID),
+			projectmember.TenantIDEQ(params.TenantID),
+		).
+		Exec(ctx)
+
+	if err != nil {
+		return fmt.Errorf(
+			"removing project memberships: %w",
+			err,
+		)
+	}
+
 	// Delete the project.
 	if err := tx.Project.DeleteOneID(params.ProjectID).Exec(ctx); err != nil {
 		return fmt.Errorf("deleting project: %w", err)
 	}
 
-	// Commit the deletion and audit event together.
+	// Commit membership cleanup and project deletion together.
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf(
 			"committing project deletion transaction: %w",

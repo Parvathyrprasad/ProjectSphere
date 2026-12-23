@@ -344,6 +344,17 @@ func run() error {
 		projectService,
 	)
 
+	// Initialize Project Member Repository, Service and Handler.
+	projectMemberRepository := repository.NewProjectMemberRepository(client)
+
+	projectMemberService := service.NewProjectMemberService(
+		projectMemberRepository,
+	)
+
+	projectMemberHandler := handler.NewProjectMemberHandler(
+		projectMemberService,
+	)
+
 	// 14. Register authenticated Project API routes.
 	//
 	// Auth verifies the user's JWT and current database identity.
@@ -402,6 +413,43 @@ func run() error {
 			projectHandler.Delete,
 		)
 	}
+
+	// Project membership management.
+	projectRoutes.GET(
+		"/:id/members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.List,
+	)
+
+	projectRoutes.GET(
+		"/:id/available-members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.AvailableUsers,
+	)
+
+	projectRoutes.POST(
+		"/:id/members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.Add,
+	)
+
+	projectRoutes.DELETE(
+		"/:id/members/:user_id",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.Remove,
+	)
 
 	// 15. Initialize User Repository, Service and Handler.
 	userRepository := repository.NewUserRepository(client)
