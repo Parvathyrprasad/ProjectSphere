@@ -113,48 +113,95 @@ The backend uses `localhost` in the host-based development configuration. Inside
 
 ## Database Setup and Migrations
 
-### Important migration requirement
+ProjectSphere uses SQL migrations to create and maintain its PostgreSQL database schema.
 
-The checked-in SQL migrations are intended to upgrade an existing legacy ProjectSphere schema. They are not a complete initial schema bootstrap for a new, empty PostgreSQL database.
+All migration files are maintained under `backend/migrations/`.
 
-For example, migration `000001_align_existing_schema.sql` expects existing `comments` and `attachments` tables and renames them.
+### Migration Files
 
-The migration runner also verifies that the target database is named `projectsphere`. It refuses to run against a database with a different name.
+| Migration | Purpose |
+|---|---|
+| `000000_initial_schema.sql` | Initial database schema for fresh installations. |
+| `000001_align_existing_schema.sql` | Aligns existing tables and columns with application schemas. |
+| `000002_enforce_tenant_integrity.sql` | Enforces tenant-aware relationships and constraints. |
+| `000003_add_tenant_indexes.sql` | Adds indexes for tenant-scoped queries. |
+| `000004_create_platform_settings.sql` | Creates and initializes global platform settings. |
 
-Do not run the upgrade migrations against an empty database or the isolated test database.
+### Fresh Database Setup
 
-### Run migrations for a compatible existing database
+For a new, empty PostgreSQL database:
 
-Ensure PostgreSQL is running and `.env` contains the correct `DATABASE_URL`.
+1. Create a database named `projectsphere`.
+2. Ensure PostgreSQL is running.
+3. Configure the `DATABASE_URL` environment variable.
+4. Run the migration command.
 
-From the repository root:
+The initial baseline migration creates the starting database schema.
+The subsequent migrations apply the required schema changes.
+
+### Existing Database Compatibility
+
+The migration runner includes safety checks for existing databases.
+
+- It verifies that the target database is named `projectsphere`.
+- It checks existing application tables and migration history.
+- It refuses to initialize an existing database that contains application tables without migration history.
+- It can adopt the initial baseline for a compatible legacy database when the four legacy migrations are recorded and all required final tables are present.
+- Baseline adoption records the migration without executing its SQL against the existing database.
+
+Always back up an existing database before running migrations.
+
+### Run Database Migrations
+
+The migration runner is located at:
+
+`backend/cmd/migrate/main.go`
+
+From the repository root, run:
 
 ```powershell
-cd backend
-go run ./cmd/migrate
+$env:DATABASE_URL = "postgres://postgres:postgres@localhost:5432/projectsphere?sslmode=disable"
+
+Push-Location .\backend
+try {
+    go run ./cmd/migrate
+}
+finally {
+    Pop-Location
+}
 ```
 
-The migration runner reads SQL files from `backend/migrations`, applies pending migrations in alphabetical order, and records successful migrations in `schema_migrations`.
+Replace the connection string with the credentials and connection details for your database.
 
-The migration files currently included are:
+The migration runner:
 
-1. `000001_align_existing_schema.sql`
-2. `000002_enforce_tenant_integrity.sql`
-3. `000003_add_tenant_indexes.sql`
-4. `000004_create_platform_settings.sql`
+- Loads SQL migration files in alphabetical order.
+- Verifies the target database.
+- Uses a PostgreSQL advisory lock.
+- Tracks successful migrations in `schema_migrations`.
+- Executes each migration transactionally.
+- Skips migrations that have already been applied.
 
-Only run these migrations against a compatible existing schema after backing up the database.
+Set `DATABASE_URL` explicitly as shown above. The migration runner loads `.env` relative to its working directory, which is `backend` when using the command above.
 
-### Seed demo data
+The API server does not automatically execute database migrations during startup. Run migrations separately before starting the application.
 
-After the required schema and migrations are available:
+### Seed Demo Data
+
+After database migrations have completed successfully:
 
 ```powershell
-cd backend
-go run ./cmd/seed
+Push-Location .\backend
+try {
+    go run ./cmd/seed
+}
+finally {
+    Pop-Location
+}
 ```
 
-The seed command creates or reuses the demo organizations, users, projects, memberships, tasks, and related sample records.
+The seed command creates or reuses development/demo organizations,
+users, projects, memberships, tasks, and related sample records.
 
 ## Quick Start
 
