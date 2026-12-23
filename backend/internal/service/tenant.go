@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/projectsphere/backend/ent"
 	"github.com/projectsphere/backend/internal/repository"
@@ -28,6 +29,18 @@ type TenantListResult struct {
 	Total    int           `json:"total"`
 	Page     int           `json:"page"`
 	PageSize int           `json:"page_size"`
+}
+
+// TenantCreateParams contains organization and first-admin details.
+// The plaintext password is handled only by the service layer.
+type TenantCreateParams struct {
+	ActorID       uuid.UUID
+	Name          string
+	Slug          string
+	ContactEmail  string
+	AdminFullName string
+	AdminEmail    string
+	AdminPassword string
 }
 
 // NewTenantService creates a new TenantService.
@@ -85,10 +98,11 @@ func (s *TenantService) List(
 	}, nil
 }
 
-// Create validates and creates a tenant.
+// Create validates the organization and first-admin details,
+// hashes the password, and creates both records through the repository.
 func (s *TenantService) Create(
 	ctx context.Context,
-	params repository.TenantCreateParams,
+	params TenantCreateParams,
 ) (*ent.Tenant, error) {
 
 	if s.repository == nil {
@@ -99,16 +113,35 @@ func (s *TenantService) Create(
 		return nil, fmt.Errorf("valid Super Admin ID is required")
 	}
 
+	// Normalize organization fields.
 	params.Name = strings.TrimSpace(params.Name)
-	params.Slug = strings.ToLower(strings.TrimSpace(params.Slug))
+	params.Slug = strings.ToLower(
+		strings.TrimSpace(params.Slug),
+	)
 	params.ContactEmail = strings.ToLower(
 		strings.TrimSpace(params.ContactEmail),
 	)
 
+	// Normalize first-admin details.
+	params.AdminFullName = strings.TrimSpace(
+		params.AdminFullName,
+	)
+	params.AdminEmail = strings.ToLower(
+		strings.TrimSpace(params.AdminEmail),
+	)
+
+	// Validate organization name.
 	if params.Name == "" {
 		return nil, fmt.Errorf("tenant name is required")
 	}
 
+	if len(params.Name) > 120 {
+		return nil, fmt.Errorf(
+			"tenant name cannot exceed 120 characters",
+		)
+	}
+
+	// Validate organization slug.
 	if params.Slug == "" {
 		return nil, fmt.Errorf("tenant slug is required")
 	}
@@ -119,16 +152,70 @@ func (s *TenantService) Create(
 		)
 	}
 
-	if params.ContactEmail == "" {
-		return nil, fmt.Errorf("contact email is required")
-	}
-
-	parsedEmail, err := mail.ParseAddress(params.ContactEmail)
-	if err != nil || parsedEmail.Address != params.ContactEmail {
+	// Validate organization contact email.
+	if !isValidEmail(params.ContactEmail) {
 		return nil, fmt.Errorf("valid contact email is required")
 	}
 
-	createdTenant, err := s.repository.Create(ctx, params)
+	// Validate first-admin name.
+	if params.AdminFullName == "" {
+		return nil, fmt.Errorf("organization admin name is required")
+	}
+
+	if len(params.AdminFullName) > 120 {
+		return nil, fmt.Errorf(
+			"organization admin name cannot exceed 120 characters",
+		)
+	}
+
+	// Validate first-admin email.
+	if !isValidEmail(params.AdminEmail) {
+		return nil, fmt.Errorf(
+			"valid organization admin email is required",
+		)
+	}
+
+	// Validate password length.
+	// bcrypt supports a maximum input length of 72 bytes.
+	passwordLength := len([]byte(params.AdminPassword))
+
+	if passwordLength < 8 {
+		return nil, fmt.Errorf(
+			"organization admin password must contain at least 8 characters",
+		)
+	}
+
+	if passwordLength > 72 {
+		return nil, fmt.Errorf(
+			"organization admin password cannot exceed 72 bytes",
+		)
+	}
+
+	// Hash the password before passing it to the repository.
+	passwordHash, err := bcrypt.GenerateFromPassword(
+		[]byte(params.AdminPassword),
+		bcrypt.DefaultCost,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"hashing organization admin password: %w",
+			err,
+		)
+	}
+
+	// Pass only the password hash to the repository.
+	createdTenant, err := s.repository.Create(
+		ctx,
+		repository.TenantCreateParams{
+			ActorID:           params.ActorID,
+			Name:              params.Name,
+			Slug:              params.Slug,
+			ContactEmail:      params.ContactEmail,
+			AdminFullName:     params.AdminFullName,
+			AdminEmail:        params.AdminEmail,
+			AdminPasswordHash: string(passwordHash),
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("creating tenant: %w", err)
 	}
@@ -169,4 +256,15 @@ func (s *TenantService) UpdateStatus(
 	}
 
 	return updatedTenant, nil
+}
+
+// isValidEmail validates an email address.
+func isValidEmail(value string) bool {
+	if value == "" {
+		return false
+	}
+
+	parsedEmail, err := mail.ParseAddress(value)
+
+	return err == nil && parsedEmail.Address == value
 }

@@ -1,4 +1,3 @@
-
 <div class="tenant-page">
 
   <!-- PAGE HEADING -->
@@ -96,7 +95,7 @@
       </div>
     }
 
-    <!-- DATA TABLE ALWAYS REMAINS MOUNTED -->
+    <!-- DATA TABLE -->
     <app-data-table
       [rows]="tenants()"
       [columns]="tenantColumns"
@@ -142,7 +141,7 @@
         <div>
           <p class="eyebrow">ORGANIZATION SETUP</p>
           <h2 id="create-title">Create organization</h2>
-          <p>Add a new organization to ProjectSphere.</p>
+          <p>Add a new organization and its first administrator.</p>
         </div>
 
         <button
@@ -255,6 +254,121 @@
           ) {
             <span class="field-error">
               Enter a valid email address.
+            </span>
+          }
+        </div>
+
+        <!-- FIRST ORGANIZATION ADMIN -->
+        <div class="form-section-heading">
+          <h3>First organization administrator</h3>
+          <p>
+            These credentials will be used by the organization's
+            administrator to sign in.
+          </p>
+        </div>
+
+        <!-- ADMIN FULL NAME -->
+        <div class="form-field">
+          <label for="admin-full-name">Administrator full name</label>
+
+          <input
+            id="admin-full-name"
+            type="text"
+            formControlName="admin_full_name"
+            placeholder="e.g. Rahul Menon"
+            autocomplete="name"
+          />
+
+          @if (
+            createForm.controls.admin_full_name.touched &&
+            createForm.controls.admin_full_name.hasError('required')
+          ) {
+            <span class="field-error">
+              Administrator name is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.admin_full_name.touched &&
+            createForm.controls.admin_full_name.hasError('maxlength')
+          ) {
+            <span class="field-error">
+              Maximum 120 characters allowed.
+            </span>
+          }
+        </div>
+
+        <!-- ADMIN EMAIL -->
+        <div class="form-field">
+          <label for="admin-email">Administrator email</label>
+
+          <input
+            id="admin-email"
+            type="email"
+            formControlName="admin_email"
+            placeholder="rahul@company.com"
+            autocomplete="username"
+          />
+
+          @if (
+            createForm.controls.admin_email.touched &&
+            createForm.controls.admin_email.hasError('required')
+          ) {
+            <span class="field-error">
+              Administrator email is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.admin_email.touched &&
+            createForm.controls.admin_email.hasError('email')
+          ) {
+            <span class="field-error">
+              Enter a valid administrator email address.
+            </span>
+          }
+        </div>
+
+        <!-- ADMIN PASSWORD -->
+        <div class="form-field">
+          <label for="admin-password">Administrator password</label>
+
+          <input
+            id="admin-password"
+            type="password"
+            formControlName="admin_password"
+            placeholder="Create a password"
+            autocomplete="new-password"
+          />
+
+          <span class="field-hint">
+            Password must contain at least 8 characters.
+          </span>
+
+          @if (
+            createForm.controls.admin_password.touched &&
+            createForm.controls.admin_password.hasError('required')
+          ) {
+            <span class="field-error">
+              Administrator password is required.
+            </span>
+          }
+
+          @if (
+            createForm.controls.admin_password.touched &&
+            createForm.controls.admin_password.hasError('minlength')
+          ) {
+            <span class="field-error">
+              Password must contain at least 8 characters.
+            </span>
+          }
+
+          @if (
+            createForm.controls.admin_password.touched &&
+            createForm.controls.admin_password.hasError('maxlength')
+          ) {
+            <span class="field-error">
+              Password must not exceed 72 characters.
             </span>
           }
         </div>

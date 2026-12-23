@@ -12,14 +12,16 @@ export interface SuperAdminDashboardStats {
   total_tasks: number;
 }
 
+/**
+ * Shared tenant dashboard statistics.
+ * Some fields are optional because they differ by role.
+ */
 export interface TenantDashboardStats {
-  // These fields are returned for ORG_ADMIN.
-  // They are omitted for PROJECT_MANAGER.
   total_users?: number;
   active_users?: number;
 
-  total_projects: number;
-  active_projects: number;
+  total_projects?: number;
+  active_projects?: number;
 
   total_tasks: number;
   todo_tasks: number;
@@ -29,16 +31,47 @@ export interface TenantDashboardStats {
   overdue_tasks: number;
 }
 
-export interface ProjectManagerDashboardStats
+/**
+ * Organization Admin dashboard.
+ */
+export interface OrganizationAdminDashboardStats
   extends TenantDashboardStats {
-  // Statistics are limited to projects managed
-  // by the authenticated Project Manager.
+  total_users: number;
+  active_users: number;
+  total_projects: number;
+  active_projects: number;
 }
 
+/**
+ * Project Manager dashboard.
+ */
+export interface ProjectManagerDashboardStats
+  extends TenantDashboardStats {
+  total_projects: number;
+  active_projects: number;
+}
+
+/**
+ * Team Member dashboard.
+ * Displays only personally assigned task statistics.
+ */
+export interface TeamMemberDashboardStats
+  extends TenantDashboardStats {
+}
+
+/**
+ * Super Admin dashboard response.
+ */
 export interface SuperAdminDashboardResponse {
   dashboard: SuperAdminDashboardStats;
 }
 
+/**
+ * Tenant dashboard response for all three tenant roles.
+ */
 export interface TenantDashboardResponse {
-  dashboard: TenantDashboardStats | ProjectManagerDashboardStats;
+  dashboard:
+    | OrganizationAdminDashboardStats
+    | ProjectManagerDashboardStats
+    | TeamMemberDashboardStats;
 }

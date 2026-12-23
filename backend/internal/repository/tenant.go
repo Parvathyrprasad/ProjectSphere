@@ -11,6 +11,7 @@ import (
 
 	"github.com/projectsphere/backend/ent"
 	"github.com/projectsphere/backend/ent/tenant"
+	"github.com/projectsphere/backend/ent/user"
 )
 
 var (
@@ -18,6 +19,10 @@ var (
 
 	ErrInvalidTenantStatus = errors.New(
 		"tenant status must be ACTIVE or INACTIVE",
+	)
+
+	ErrTenantAdminEmailExists = errors.New(
+		"an account with this admin email already exists",
 	)
 )
 
@@ -34,12 +39,16 @@ type TenantListParams struct {
 	PageSize int
 }
 
-// TenantCreateParams contains the data required to create a tenant.
+// TenantCreateParams contains the data required to create
+// an organization and its first Organization Admin.
 type TenantCreateParams struct {
-	ActorID      uuid.UUID
-	Name         string
-	Slug         string
-	ContactEmail string
+	ActorID           uuid.UUID
+	Name              string
+	Slug              string
+	ContactEmail      string
+	AdminFullName     string
+	AdminEmail        string
+	AdminPasswordHash string
 }
 
 // TenantStatusUpdateParams contains the data required to update tenant status.
@@ -94,7 +103,6 @@ func (r *TenantRepository) List(
 
 	// Search across organization name, contact email and slug.
 	if search != "" {
-
 		searchPredicate := tenant.Or(
 			tenant.NameContainsFold(search),
 			tenant.ContactEmailContainsFold(search),
@@ -107,7 +115,6 @@ func (r *TenantRepository) List(
 
 	// Apply the selected status filter.
 	if statusValue != "" {
-
 		if statusValue != "ACTIVE" &&
 			statusValue != "INACTIVE" {
 			return nil, 0, ErrInvalidTenantStatus
@@ -154,7 +161,8 @@ func (r *TenantRepository) List(
 	return tenants, total, nil
 }
 
-// Create creates a tenant and its audit record in one transaction.
+// Create creates an organization, its first Organization Admin,
+// and its platform audit record in one transaction.
 func (r *TenantRepository) Create(
 	ctx context.Context,
 	params TenantCreateParams,
@@ -172,17 +180,33 @@ func (r *TenantRepository) Create(
 		)
 	}
 
-	// Normalize input.
+	// Normalize input defensively.
 	params.Name = strings.TrimSpace(params.Name)
-	params.Slug = strings.TrimSpace(params.Slug)
-	params.ContactEmail = strings.TrimSpace(params.ContactEmail)
+	params.Slug = strings.ToLower(
+		strings.TrimSpace(params.Slug),
+	)
+	params.ContactEmail = strings.ToLower(
+		strings.TrimSpace(params.ContactEmail),
+	)
+	params.AdminFullName = strings.TrimSpace(
+		params.AdminFullName,
+	)
+	params.AdminEmail = strings.ToLower(
+		strings.TrimSpace(params.AdminEmail),
+	)
+	params.AdminPasswordHash = strings.TrimSpace(
+		params.AdminPasswordHash,
+	)
 
 	if params.Name == "" ||
 		params.Slug == "" ||
-		params.ContactEmail == "" {
+		params.ContactEmail == "" ||
+		params.AdminFullName == "" ||
+		params.AdminEmail == "" ||
+		params.AdminPasswordHash == "" {
 
 		return nil, fmt.Errorf(
-			"name, slug and contact email are required",
+			"organization and first admin details are required",
 		)
 	}
 
@@ -195,11 +219,29 @@ func (r *TenantRepository) Create(
 		)
 	}
 
+	// Roll back automatically if any operation fails.
 	defer func() {
 		_ = tx.Rollback()
 	}()
 
-	// Create the tenant.
+	// Check whether the admin email is already registered.
+	// User email addresses are globally unique in this application.
+	emailExists, err := tx.User.Query().
+		Where(user.Email(params.AdminEmail)).
+		Exist(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"checking organization admin email: %w",
+			err,
+		)
+	}
+
+	if emailExists {
+		return nil, ErrTenantAdminEmailExists
+	}
+
+	// 1. Create the organization.
 	createdTenant, err := tx.Tenant.Create().
 		SetName(params.Name).
 		SetSlug(params.Slug).
@@ -214,17 +256,37 @@ func (r *TenantRepository) Create(
 		)
 	}
 
-	// Record the platform-level audit event.
-	// TenantID is intentionally omitted.
+	// 2. Create the first Organization Admin.
+	// The admin is linked directly to the newly created tenant.
+	_, err = tx.User.Create().
+		SetTenantID(createdTenant.ID).
+		SetFullName(params.AdminFullName).
+		SetEmail(params.AdminEmail).
+		SetPasswordHash(params.AdminPasswordHash).
+		SetRole(user.RoleORG_ADMIN).
+		SetIsActive(true).
+		Save(ctx)
+
+	if err != nil {
+		return nil, fmt.Errorf(
+			"creating first organization admin: %w",
+			err,
+		)
+	}
+
+	// 3. Record the platform-level audit event.
+	// TenantID is intentionally omitted, preserving existing behavior.
 	_, err = tx.AuditLog.Create().
 		SetActorID(params.ActorID).
 		SetAction("tenant_created").
 		SetEntityType("tenant").
 		SetEntityID(createdTenant.ID.String()).
 		SetMetadata(map[string]interface{}{
-			"tenant_name": createdTenant.Name,
-			"slug":        createdTenant.Slug,
-			"status":      string(createdTenant.Status),
+			"tenant_name":   createdTenant.Name,
+			"slug":          createdTenant.Slug,
+			"status":        string(createdTenant.Status),
+			"admin_email":   params.AdminEmail,
+			"admin_created": true,
 		}).
 		Save(ctx)
 
@@ -235,7 +297,7 @@ func (r *TenantRepository) Create(
 		)
 	}
 
-	// Commit tenant creation and audit record together.
+	// 4. Commit the organization, admin and audit record together.
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf(
 			"committing tenant creation transaction: %w",

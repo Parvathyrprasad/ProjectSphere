@@ -39,7 +39,6 @@ func (h *DashboardHandler) SuperAdmin(c *gin.Context) {
 			"retrieving Super Admin dashboard failed",
 			"error", err,
 		)
-
 		response.InternalServerError(c)
 		return
 	}
@@ -50,9 +49,6 @@ func (h *DashboardHandler) SuperAdmin(c *gin.Context) {
 }
 
 // Tenant returns role-specific dashboard statistics.
-//
-// Organization Admins receive organization-wide statistics.
-// Project Managers receive statistics for their assigned projects.
 func (h *DashboardHandler) Tenant(c *gin.Context) {
 	if h.service == nil {
 		response.InternalServerError(c)
@@ -92,6 +88,22 @@ func (h *DashboardHandler) Tenant(c *gin.Context) {
 			c.Request.Context(),
 			tenantID,
 			managerID,
+		)
+
+	case "TEAM_MEMBER":
+		memberID, identityErr := authenticatedUserID(c)
+		if identityErr != nil {
+			response.Unauthorized(
+				c,
+				"Invalid authenticated user identity",
+			)
+			return
+		}
+
+		stats, err = h.service.TeamMemberDashboard(
+			c.Request.Context(),
+			tenantID,
+			memberID,
 		)
 
 	default:

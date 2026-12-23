@@ -149,6 +149,7 @@ test.describe('ProjectSphere authentication E2E', () => {
     await page.goto('/admin');
 
     await expect(page).toHaveURL(/\/login$/);
+
     await expect(
       page.getByRole('heading', { name: 'Welcome back' }),
     ).toBeVisible();
@@ -249,28 +250,33 @@ test.describe('ProjectSphere authentication E2E', () => {
       page.getByRole('heading', { name: 'Super Admin Dashboard' }),
     ).toBeVisible();
 
-    await expect(page.getByText('Total Organizations', { exact: true })).toBeVisible();
-    await expect(page.getByText('Total Users', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Total Organizations', { exact: true }),
+    ).toBeVisible();
+
+    await expect(
+      page.getByText('Total Users', { exact: true }),
+    ).toBeVisible();
   });
 
-  test('prevents a Team Member from accessing admin-only user management', async ({
+  test('allows a Team Member to access the tenant dashboard but blocks admin-only user management', async ({
     page,
   }) => {
     await loginAs(page, 'TEAM_MEMBER');
 
+    // Team Members are allowed to access the tenant dashboard.
     await expect(page).toHaveURL(/\/app\/dashboard$/);
 
     await expect(
-      page.getByText(
-        'Your account does not have access to this dashboard.',
-      ),
+      page.getByRole('heading', { name: 'My Task Dashboard' }),
     ).toBeVisible();
 
+    // Admin-only user management must not appear in navigation.
     await expect(
       page.getByRole('link', { name: 'Users' }),
     ).toHaveCount(0);
 
-    // Direct navigation must also be blocked.
+    // Direct navigation to user management must also be blocked.
     await page.goto('/app/users');
 
     await expect(page).toHaveURL(/\/app\/dashboard$/);

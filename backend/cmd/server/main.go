@@ -315,7 +315,7 @@ func run() error {
 	//
 	// Auth verifies the current user's identity.
 	// SupportAccess establishes the authorized tenant context.
-	// RequireRole restricts this dashboard to organization admins.
+	// RequireRole allows authorized tenant dashboard roles.
 	dashboardRoutes := router.Group("/api/v1/dashboard")
 
 	dashboardRoutes.Use(
@@ -324,6 +324,7 @@ func run() error {
 		middleware.RequireRole(
 			"ORG_ADMIN",
 			"PROJECT_MANAGER",
+			"TEAM_MEMBER",
 		),
 	)
 
@@ -341,6 +342,17 @@ func run() error {
 
 	projectHandler := handler.NewProjectHandler(
 		projectService,
+	)
+
+	// Initialize Project Member Repository, Service and Handler.
+	projectMemberRepository := repository.NewProjectMemberRepository(client)
+
+	projectMemberService := service.NewProjectMemberService(
+		projectMemberRepository,
+	)
+
+	projectMemberHandler := handler.NewProjectMemberHandler(
+		projectMemberService,
 	)
 
 	// 14. Register authenticated Project API routes.
@@ -401,6 +413,43 @@ func run() error {
 			projectHandler.Delete,
 		)
 	}
+
+	// Project membership management.
+	projectRoutes.GET(
+		"/:id/members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.List,
+	)
+
+	projectRoutes.GET(
+		"/:id/available-members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.AvailableUsers,
+	)
+
+	projectRoutes.POST(
+		"/:id/members",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.Add,
+	)
+
+	projectRoutes.DELETE(
+		"/:id/members/:user_id",
+		middleware.RequireRole(
+			"ORG_ADMIN",
+			"PROJECT_MANAGER",
+		),
+		projectMemberHandler.Remove,
+	)
 
 	// 15. Initialize User Repository, Service and Handler.
 	userRepository := repository.NewUserRepository(client)
